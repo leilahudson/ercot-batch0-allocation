@@ -2,6 +2,8 @@
 #   MODELS=bz,opt1,opt2,opt3  (default all)   RUN_TAG=name of the results folder
 #   quick test:  N_LOADS=10 HOUR_STRIDE=12 BZ_DRAWS=2 julia --project=. run_texas.jl
 #   baselines:   MODELS=base (no large load, no upgrades: W^0) and MODELS=base3 (no large load, upgrades allowed)
+#   re-score BZ: MODELS=bzeval BZ_FROM=results/full_s2 BETA=0.3 evaluates the saved BZ allocations (alloc_BZ_draw<d>.csv)
+#                again, without new SCOPFs. BZ's SCOPF values only firm MW, so its allocation does not depend on BETA.
 #   split jobs:  MODELS=opt1, then MODELS=opt2 WARM_FROM=results/<tag>/alloc_OPT_i.csv, and so on
 #   BZ in parallel jobs: MODELS=bz BZ_FIRST=1 BZ_DRAWS=5, MODELS=bz BZ_FIRST=6 BZ_DRAWS=5, ... (draws are independent;
 #   each job writes its own bz_draws/summary/alloc files, tagged with its draw range)
@@ -11,7 +13,9 @@ include("batch0.jl")
 const MODELS  = split(get(ENV, "MODELS", "bz,opt1,opt2,opt3"), ',')
 const BZ_FIRST = parse(Int, get(ENV, "BZ_FIRST", "1"))
 const DRAWS   = BZ_FIRST:(BZ_FIRST + BZ_DRAWS - 1)
-const JOB_TAG = join(MODELS, "_") * ("bz" in MODELS ? "_d$(first(DRAWS))-$(last(DRAWS))" : "")   # names this job's output files
+const BZ_FROM = get(ENV, "BZ_FROM", "")             # bzeval: folder with the saved BZ allocations
+const DO_BZ   = "bz" in MODELS || "bzeval" in MODELS
+const JOB_TAG = join(MODELS, "_") * (DO_BZ ? "_d$(first(DRAWS))-$(last(DRAWS))" : "")   # names this job's output files
 const RUN_TAG = get(ENV, "RUN_TAG", "texas_$(CASE_NAME)_n$(N_LOADS)_s$(HOUR_STRIDE)_seed$(SEED)_bat$(BATTERY_AF)")
 
 net   = load_network()
@@ -66,13 +70,32 @@ if "base3" in MODELS
     m0 = nothing; GC.gc()
 end
 
+# a, f and the SCOPF allocation amax of one saved BZ draw (alloc_BZ_draw<d>.csv), for bzeval
+function read_bz_alloc(file, sc::Scenario, lds)
+    al = CSV.read(file, DataFrame)
+    K, nY = length(lds), length(sc.years)
+    a = zeros(K, nY); f = zeros(K, nY); amax = zeros(K, nY)
+    for r in eachrow(al)
+        yi = findfirst(==(r.year), sc.years)
+        yi === nothing && continue
+        a[r.k, yi] = r.a; f[r.k, yi] = r.f; amax[r.k, yi] = r.amax
+    end
+    return a, f, amax
+end
+
 # ---- BZ over tie-breaking draws: one row per draw in bz_draws.csv; the draws with the lowest and
 # highest welfare summed over study years go into summary.csv as BZ_min and BZ_max ----
-if "bz" in MODELS
+if DO_BZ
     bz = NamedTuple[]; bz_sol = Dict{Int,Any}()
     for d in DRAWS
         t0 = time()
-        a_bz, f_bz, amax_bz = run_bz(net, sc, lds; draw=d, tag="BZ $d")
+        if "bzeval" in MODELS
+            src = joinpath(BZ_FROM, "alloc_BZ_draw$(d).csv")
+            isfile(src) || (@printf("[BZ %d] no saved allocation %s, skipped\n", d, src); continue)
+            a_bz, f_bz, amax_bz = read_bz_alloc(src, sc, lds)
+        else
+            a_bz, f_bz, amax_bz = run_bz(net, sc, lds; draw=d, tag="BZ $d")
+        end
         sol = evaluate_fixed(net, sc, lds, a_bz, f_bz; tag="BZ eval $d")
         rr = summary_rows("BZ", sol, sc, lds; amax=amax_bz, solve_s=time() - t0)
         bz_sol[d] = (sol, amax_bz, time() - t0)
@@ -88,8 +111,9 @@ if "bz" in MODELS
         flush(stdout)
     end
     bzdf = DataFrame(bz)
-    wsum = combine(groupby(bzdf, :draw), :welfare_M => sum => :w)
-    for (lab, d) in (("BZ_min", wsum.draw[argmin(wsum.w)]), ("BZ_max", wsum.draw[argmax(wsum.w)]))
+    wsum = isempty(bz) ? DataFrame(draw=Int[], w=Float64[]) : combine(groupby(bzdf, :draw), :welfare_M => sum => :w)
+    wsum = wsum[.!isnan.(wsum.w), :]                     # a draw whose evaluation failed is left out of min/max
+    for (lab, d) in (isempty(wsum) ? () : (("BZ_min", wsum.draw[argmin(wsum.w)]), ("BZ_max", wsum.draw[argmax(wsum.w)])))
         sol, amax_bz, ts = bz_sol[d]
         append!(rows, summary_rows(lab, sol, sc, lds; amax=amax_bz, solve_s=ts))
         write_allocations(dir, "$(lab)_d$(first(DRAWS))-$(last(DRAWS))", sol, sc, lds; amax=amax_bz)
