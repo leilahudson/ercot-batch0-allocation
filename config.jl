@@ -19,6 +19,7 @@ const GRB_NODEFILE = _env("GRB_NODEFILE", 8.0)      # GB of branch-and-bound nod
 const GRB_METHOD  = _env("GRB_METHOD", -1)          # Gurobi Method for OPT: -1 auto, 1 dual simplex, 2 barrier
 const GRB_NUMFOCUS = _env("GRB_NUMFOCUS", 0)        # Gurobi NumericFocus 0-3: higher is slower but more careful (try 2 after NUMERICAL_ERROR)
 const GRB_BARHOM  = _env("GRB_BARHOM", -1)          # Gurobi BarHomogeneous: 1 helps barrier on hard or badly scaled LPs
+const GRB_CROSSOVER = _env("GRB_CROSSOVER", -1)     # Gurobi Crossover: 0 skips it after barrier (much faster on the big LPs; -1 = Gurobi's choice)
 
 # data
 # CASE_NAME picks the network and its inputs:

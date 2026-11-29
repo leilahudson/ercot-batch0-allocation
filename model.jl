@@ -11,6 +11,7 @@ function new_model(; method::Int=GRB_METHOD)
         GRB_NODEFILE > 0 && set_optimizer_attribute(m, "NodefileStart", GRB_NODEFILE)   # caps B&B tree memory
         GRB_NUMFOCUS > 0 && set_optimizer_attribute(m, "NumericFocus", GRB_NUMFOCUS)
         GRB_BARHOM >= 0 && set_optimizer_attribute(m, "BarHomogeneous", GRB_BARHOM)
+        GRB_CROSSOVER >= 0 && set_optimizer_attribute(m, "Crossover", GRB_CROSSOVER)
     elseif SOLVER == "glpk"
         m = Model(GLPK.Optimizer)
         set_optimizer_attribute(m, "mip_gap", MIP_GAP)
