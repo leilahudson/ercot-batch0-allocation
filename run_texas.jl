@@ -1,6 +1,7 @@
 # run_texas.jl — full Texas study: BZ over tie-breaking draws, OPT (i)-(iii)
 #   MODELS=bz,opt1,opt2,opt3  (default all)   RUN_TAG=name of the results folder
 #   quick test:  N_LOADS=10 HOUR_STRIDE=12 BZ_DRAWS=2 julia --project=. run_texas.jl
+#   baselines:   MODELS=base (no large load, no upgrades: W^0) and MODELS=base3 (no large load, upgrades allowed)
 #   split jobs:  MODELS=opt1, then MODELS=opt2 WARM_FROM=results/<tag>/alloc_OPT_i.csv, and so on
 #   BZ in parallel jobs: MODELS=bz BZ_FIRST=1 BZ_DRAWS=5, MODELS=bz BZ_FIRST=6 BZ_DRAWS=5, ... (draws are independent;
 #   each job writes its own bz_draws/summary/alloc files, tagged with its draw range)
@@ -36,6 +37,33 @@ function read_alloc_start(file, sc::Scenario, lds)
         a[r.k, yi] = r.a; f[r.k, yi] = r.f
     end
     return (a=a, f=f, z=Float64.(a .+ f .> 1e-3))
+end
+
+# ---- baselines: welfare with no large load admitted. W^0 (BASE) has no upgrades; BASE_iii lets OPT (iii)
+# build upgrades with every z = 0, so it measures what upgrades are worth to background demand alone ----
+if "base" in MODELS
+    t0 = time()
+    K, nY = length(lds), length(sc.years)
+    sol0 = evaluate_fixed(net, sc, lds, zeros(K, nY), zeros(K, nY); tag="BASE")
+    append!(rows, summary_rows("BASE", sol0, sc, lds; solve_s=time() - t0))
+    @printf("[BASE] welfare %.1f \$M (sum over years), %.0fs\n", sum(r.welfare_M for r in rows if r.model == "BASE"), time() - t0)
+    save_summary()
+end
+if "base3" in MODELS
+    t0 = time()
+    m0 = build_opt(net, sc, lds; variant=:iii)
+    fix_allocation!(m0; z=zeros(length(lds), length(sc.years)))
+    st = solve_n1!(m0, net, sc, Yall; tag="BASE-iii")
+    if has_values(m0)
+        sol0 = read_solution(m0, net, sc, lds)
+        append!(rows, summary_rows("BASE_iii", sol0, sc, lds; solve_s=time() - t0))
+        @printf("[BASE-iii] status %s, welfare %.1f \$M (sum over years), upgrades %.0f MW in %d, %.0fs\n", st,
+                sum(r.welfare_M for r in rows if r.model == "BASE_iii"), sum(sol0.x[:, end]), sc.years[end], time() - t0)
+    else
+        @printf("[BASE-iii] status %s with no solution\n", st)
+    end
+    save_summary()
+    m0 = nothing; GC.gc()
 end
 
 # ---- BZ over tie-breaking draws: one row per draw in bz_draws.csv; the draws with the lowest and

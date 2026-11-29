@@ -74,3 +74,18 @@ STAGE=1 julia --project=. test_texas.jl                                        #
 STAGE=2 SOLVER=gurobi julia --project=. test_texas.jl                          # background demand is N-1 secure
 STAGE=4 N_LOADS=10 HOUR_STRIDE=12 SOLVER=gurobi julia --project=. test_texas.jl  # BZ and OPT on a small instance
 ```
+
+## Running the study
+
+All runs use 39 of the 72 hours (`HOUR_STRIDE=2`, every second hour plus all stress hours) and Gurobi's barrier
+method without crossover (`GRB_METHOD=2 GRB_NUMFOCUS=2 GRB_BARHOM=1 GRB_CROSSOVER=0`); the default method returns
+`NUMERICAL_ERROR` on these LPs. `run.sbatch` runs `run_texas.jl`; `MODELS` picks what it solves:
+
+- `base`: no large load and no upgrades, the welfare baseline $W^0$; `base3`: no large load, upgrades allowed
+- `bz`: BZ draws `BZ_FIRST` to `BZ_FIRST + BZ_DRAWS - 1` (the 20 draws run as 10 parallel jobs)
+- `opt1`, `opt2`, `opt3`: OPT (i), (ii), (iii); `WARM_FROM` warm-starts from an earlier allocation
+
+`submit_runs.sh baseline|battery|upgcost` submits the baseline and the sensitivity runs.
+`python3 post/summarize.py results/full_s2 [more run folders]` merges the jobs' files into `main_table.csv/.tex`
+(with $\Delta W = W - W^0$), `bz_draws_all.csv` and `bz_draws.pdf` in each folder, and `results/sensitivity.csv/.tex`.
+
