@@ -34,6 +34,8 @@ def read_run(d):
     s = pd.concat(parts, ignore_index=True)
     # BZ_min / BZ_max: one pair per BZ job; keep the global lowest and highest by welfare summed over years
     bz = s[s.model.isin(["BZ_min", "BZ_max"])]
+    bad = bz.groupby(["src", "model"]).welfare_M.apply(lambda w: w.isna().any())
+    bz = bz[~bz.set_index(["src", "model"]).index.isin(bad[bad].index)]   # a draw whose evaluation failed has NaN welfare
     keep = s[~s.model.isin(["BZ_min", "BZ_max"])]
     if len(bz):
         tot = bz.groupby(["src", "model"]).welfare_M.sum().reset_index()
@@ -61,8 +63,11 @@ def bz_draws(d, w0):
     files = sorted(glob.glob(os.path.join(d, "bz_draws_*.csv")))
     if not files:
         return None
-    b = pd.concat([pd.read_csv(f) for f in files], ignore_index=True).drop_duplicates(["draw", "year"], keep="last")
+    b = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    b = b[b.welfare_M.notna()].drop_duplicates(["draw", "year"], keep="last")   # failed evaluations (NaN) are dropped
     b["dW_M"] = b.apply(lambda r: r.welfare_M - w0.get(r.year, float("nan")), axis=1)
+    full = b.groupby("draw").year.nunique()
+    b = b[b.draw.isin(full[full == b.year.nunique()].index)]   # only draws with every year evaluated
     g = b.groupby("draw").agg(welfare_M=("welfare_M", "sum"), dW_M=("dW_M", "sum"),
                               firm_GW_2032=("firm_GW", "last"), n_zeroed_2032=("n_zeroed_by_threshold", "last"),
                               removed_GW_2032=("removed_by_threshold_GW", "last")).reset_index()

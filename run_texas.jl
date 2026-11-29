@@ -76,6 +76,7 @@ if "bz" in MODELS
         sol = evaluate_fixed(net, sc, lds, a_bz, f_bz; tag="BZ eval $d")
         rr = summary_rows("BZ", sol, sc, lds; amax=amax_bz, solve_s=time() - t0)
         bz_sol[d] = (sol, amax_bz, time() - t0)
+        write_allocations(dir, "BZ_draw$(d)", sol, sc, lds; amax=amax_bz)   # every draw, so its evaluation can be redone
         for r in rr
             push!(bz, (draw=d, year=r.year, firm_GW=r.firm_GW, total_GW=r.total_GW, curt_served_avg_GW=r.curt_served_avg_GW,
                        n_admitted=r.n_admitted, n_zeroed_by_threshold=r.n_zeroed_by_threshold,

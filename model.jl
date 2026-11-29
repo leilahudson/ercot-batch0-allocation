@@ -150,6 +150,19 @@ function solve_milp_lazy!(m, net::Network, sc::Scenario, Y; tag="")
     return st
 end
 
+# After a NUMERICAL_ERROR, re-solve with safer Gurobi settings: first barrier with crossover and NumericFocus 3,
+# then dual simplex. Returns true when a fallback was applied and the caller should re-solve.
+const NUM_FALLBACKS = [["Crossover" => -1, "NumericFocus" => 3], ["Method" => 1, "NumericFocus" => 3]]
+function numeric_fallback!(m, st, tag, r)
+    (st == MOI.NUMERICAL_ERROR && SOLVER == "gurobi") || return false
+    k = get(m.obj_dict, :num_fallback, 0) + 1
+    k > length(NUM_FALLBACKS) && return false
+    for (p, v) in NUM_FALLBACKS[k]; set_optimizer_attribute(m, p, v); end
+    m.obj_dict[:num_fallback] = k
+    @printf("[N-1 %s] round %d: NUMERICAL_ERROR, re-solving with %s\n", tag, r, join(["$p=$v" for (p, v) in NUM_FALLBACKS[k]], ", "))
+    return true
+end
+
 # Solve, check N-1, add cuts, repeat. With relax_first, the cut rounds run on the LP relaxation
 # first (cheap), then integrality is restored and rounds continue on the MILP.
 function solve_n1!(m, net::Network, sc::Scenario, Y; tag="", relax_first=false)
@@ -160,6 +173,7 @@ function solve_n1!(m, net::Network, sc::Scenario, Y; tag="", relax_first=false)
         t0 = time(); optimize!(m)
         st = termination_status(m)
         if !(st in (MOI.OPTIMAL, MOI.TIME_LIMIT) && has_values(m))
+            numeric_fallback!(m, st, tag, r) && continue
             @printf("[N-1 %s] round %d: status %s, stopping\n", tag, r, st); return st
         end
         obj = objective_value(m)                       # read before cuts modify the model
@@ -197,7 +211,10 @@ function cut_rounds!(m, net::Network, sc::Scenario, Y; tag="")
     for r in 1:N1_ROUNDS
         flush(stdout); t0 = time(); optimize!(m)
         st = termination_status(m)
-        (st in (MOI.OPTIMAL, MOI.TIME_LIMIT) && has_values(m)) || return st, false
+        if !(st in (MOI.OPTIMAL, MOI.TIME_LIMIT) && has_values(m))
+            numeric_fallback!(m, st, tag, r) && continue
+            return st, false
+        end
         obj = objective_value(m)
         added, vmax = add_n1_cuts!(m, net, sc, Y)
         N1_LOG && @printf("[N-1 %s] round %d: obj %.4e, %d cuts added (max viol %.1f MW), %.1fs\n", tag, r, obj, added, vmax, time() - t0)
