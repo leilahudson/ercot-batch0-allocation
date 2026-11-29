@@ -38,5 +38,39 @@ With Gurobi, install Gurobi.jl in your environment (it needs a license) and run 
 The toy writes `results/toy/summary.csv` (Table 1 of the proposal), `results/toy/bz_draws.csv`
 (one row per BZ tie-breaking draw) and `results/toy/upgrade_cost_sweep.csv`.
 
-The Texas study uses the ACTIVSg2000 case and data that are not in this repo (see `config.jl` for the
-expected files under `data/`).
+## Texas data
+
+The Texas study runs on the TAMU Texas2k series25 case (2,751 buses, 5,344 branches, 1,099 generators)
+with 2025 hourly nodal demand and wind, solar and hydro factors provided by the 15.S09 TA. `data/texas2k`
+holds everything the model reads, built from the TA's files by
+
+```
+python3 prep/prepare_texas2k.py --src /path/to/ta_data
+```
+
+which takes about 4 minutes and needs numpy, pandas and scipy. It writes
+
+- `Texas2k_series25_2025.m`, the case
+- `profiles.csv`, the 72 representative hours (summer peak day 2025-08-18, winter peak day 2025-02-20,
+  spring day with the lowest net load 2025-03-04) with each zone's load relative to its case Pd
+- `gen_avail.csv`, the hourly availability of every generator
+- `bus_coords.csv`, bus latitude and longitude, used to put each data center at its nearest bus
+- `base_reinforcement.csv`, the rating added to 73 branches before the study. Without it the case cannot
+  serve its own background demand N-1 secure (shed in 48 of the 72 hours at 2025 load). The script finds the
+  least-cost increase, at the model's $C_\ell$, that makes 2032 background demand N-1 secure in every hour.
+
+The TA's full-year hourly files are not in the repo (the demand file alone is over GitHub's 100 MB limit).
+`CASE_NAME=activsg2000` runs the earlier ACTIVSg2000 setup.
+
+Batteries have no storage model. They count at full output (`BATTERY_AF=1`) in stress hours only
+(`BATTERY_HOURS=stress`) and are off in every other hour.
+
+## Testing the Texas setup
+
+`test_texas.jl` checks the setup in stages, each including the ones before it, and stops at the first failed check.
+
+```
+STAGE=1 julia --project=. test_texas.jl                                        # data, no solver
+STAGE=2 SOLVER=gurobi julia --project=. test_texas.jl                          # background demand is N-1 secure
+STAGE=4 N_LOADS=10 HOUR_STRIDE=12 SOLVER=gurobi julia --project=. test_texas.jl  # BZ and OPT on a small instance
+```

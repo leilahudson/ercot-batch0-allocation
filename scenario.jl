@@ -37,10 +37,14 @@ const AREA_ZONE = Dict(1 => "FWES", 2 => "NRTH", 3 => "WEST", 4 => "SOUT",
 # MIN_KV_LOAD in their zone if COORD_CSV exists, otherwise to a random such bus in the zone.
 function load_dc_sites(net::Network; seed=SEED)
     st = CSV.read(DC_CSV, DataFrame)
-    zp = Dict(r.zone => r.peak_mw for r in eachrow(CSV.read(ZPEAK_CSV, DataFrame)))
     zone_area = Dict(v => k for (k, v) in AREA_ZONE)
-    area_pd = Dict(a => sum(max.(net.Pd[net.area .== a], 0.0)) for a in keys(AREA_ZONE))
-    fz = Dict(z => area_pd[zone_area[z]] / zp[z] for z in keys(zone_area))
+    if DC_SCALE
+        zp = Dict(r.zone => r.peak_mw for r in eachrow(CSV.read(ZPEAK_CSV, DataFrame)))
+        area_pd = Dict(a => sum(max.(net.Pd[net.area .== a], 0.0)) for a in keys(AREA_ZONE))
+        fz = Dict(z => area_pd[zone_area[z]] / zp[z] for z in keys(zone_area))
+    else
+        fz = Dict(z => 1.0 for z in keys(zone_area))      # Texas2k: zones carry real 2025 load, sites keep their real MW
+    end
 
     cand = Dict(a => findall(i -> net.area[i] == a && net.kv[i] >= MIN_KV_LOAD, 1:net.nb) for a in keys(AREA_ZONE))
     coords = isfile(COORD_CSV) ? CSV.read(COORD_CSV, DataFrame) : nothing
@@ -61,16 +65,17 @@ function load_dc_sites(net::Network; seed=SEED)
     end
     st.existing_case = st.existing_mw .* st.scale
     st.planned_case = st.planned_mw .* st.scale
-    @printf("[DC ] %d sites placed %s; zone scale factors %s\n", nrow(st),
+    @printf("[DC ] %d sites placed %s; %s\n", nrow(st),
             coords === nothing ? "at RANDOM buses in their zone (no COORD_CSV)" : "at the nearest bus",
-            join(["$z=$(round(fz[z], digits=2))" for z in sort(collect(keys(fz)))], " "))
+            DC_SCALE ? "zone scale factors " * join(["$z=$(round(fz[z], digits=2))" for z in sort(collect(keys(fz)))], " ") :
+                       "real MW (DC_SCALE=false)")
     @printf("[DC ] existing %.1f GW real -> %.1f GW in the case; planned %.1f GW real -> %.1f GW\n",
             sum(st.existing_mw) / 1e3, sum(st.existing_case) / 1e3, sum(st.planned_mw) / 1e3, sum(st.planned_case) / 1e3)
     return st
 end
 
 function build_scenario(net::Network; sites=nothing, profiles=PROFILE_CSV, years=YEARS, stride=HOUR_STRIDE)
-    pr = CSV.read(profiles, DataFrame)       # all representative hours; thinned below, after stress hours are known
+    pr = CSV.read(profiles, DataFrame; types=Dict(:day => String))       # all representative hours; thinned below, after stress hours are known
     T  = nrow(pr)
     Nt = Float64.(pr.days_weight)            # one modeled hour per real hour of each represented day
     @assert abs(sum(Nt) - N_YR) < 1e-6 "N_t must sum to 8760, got $(sum(Nt))"
@@ -95,18 +100,34 @@ function build_scenario(net::Network; sites=nothing, profiles=PROFILE_CSV, years
         D[b, yi, t] = max(net.Pd[b], 0.0) * (1 - get(share, net.area[b], 0.0)) * lf(b, t) * g + exist_bus[b]
     end
 
-    # available output: wind/solar follow the profile, hydro derated, thermal at Pmax
+    # available output. With GEN_AVAIL_CSV (Texas2k) every unit has its own hourly factor: wind, solar and
+    # hydro at their bus's 2025 factor, all others 1. Without it, wind/solar follow one system-wide profile
+    # and hydro is derated. Thermal runs at Pmax. Batteries are set after the stress hours are known.
     Pbar = zeros(net.ng, T)
-    for g in 1:net.ng, t in 1:T
-        f = net.fuel[g]
-        Pbar[g, t] = net.Pmax[g] * (f == "wind" ? pr.wind_cf[t] : f == "solar" ? pr.solar_cf[t] :
-                                    f == "hydro" ? HYDRO_AF : 1.0)
+    if isfile(GEN_AVAIL_CSV)
+        ga = Matrix{Float64}(CSV.read(GEN_AVAIL_CSV, DataFrame))
+        @assert size(ga) == (T, net.ng) "GEN_AVAIL_CSV is $(size(ga)), expected $T hours x $(net.ng) generators"
+        for g in 1:net.ng, t in 1:T
+            Pbar[g, t] = net.fuel[g] == "battery" ? 0.0 : net.Pmax[g] * ga[t, g]
+        end
+    else
+        for g in 1:net.ng, t in 1:T
+            f = net.fuel[g]
+            Pbar[g, t] = net.Pmax[g] * (f == "wind" ? pr.wind_cf[t] : f == "solar" ? pr.solar_cf[t] :
+                                        f == "hydro" ? HYDRO_AF : f == "battery" ? 0.0 : 1.0)
+        end
     end
 
     # stress hours: top STRESS_FRAC of net load (demand minus wind and solar), first study year
     netload = [sum(D[:, 1, t]) - sum(Pbar[g, t] for g in 1:net.ng if net.fuel[g] in ("wind", "solar"); init=0.0) for t in 1:T]
     nS = max(1, round(Int, STRESS_FRAC * T))
     stress = falses(T); stress[sortperm(netload, rev=true)[1:nS]] .= true
+
+    # batteries: BATTERY_AF x Pmax in stress hours ("stress") or every hour ("all"), 0 otherwise
+    @assert BATTERY_HOURS in ("stress", "all") "BATTERY_HOURS must be \"stress\" or \"all\""
+    for g in 1:net.ng, t in 1:T
+        net.fuel[g] == "battery" && (BATTERY_HOURS == "all" || stress[t]) && (Pbar[g, t] = BATTERY_AF * net.Pmax[g])
+    end
 
     # thin hours (HOUR_STRIDE > 1): keep every stride-th hour of each day AND every stress hour, and give
     # each dropped hour's weight to the nearest kept hour of the same day, so N_t still sums to 8760 and

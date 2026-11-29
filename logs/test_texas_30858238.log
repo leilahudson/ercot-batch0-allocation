@@ -1,0 +1,33 @@
+===== STAGE 1 =====
+== stage 1: data (CASE_NAME=texas2k, BATTERY_AF=1.0, BATTERY_HOURS=stress, HOUR_STRIDE=1)
+[NET] base reinforcement: 73 branches, 2470 MW added to ratings
+[NET] 2751 buses, 5344 branches (3993 expandable), 1099 gens, 85.8 GW load, 166.5 GW gen, 835 radial outages skipped
+  network built in 8 s
+  PASS  2,751 buses, 5,344 branches, 1,099 generators
+  PASS  835 radial outages skipped, 4,509 outages in N-1
+  PASS  3,993 expandable lines (transformers excluded)
+  PASS  121 batteries, 14.3 GW, read as batteries (not free thermal)
+  PASS  222 wind, 178 solar, 22 hydro units
+  PASS  linear EIA costs read (0 to 186 $/MWh)
+  PASS  base reinforcement adds 2470 MW on 73 branches
+[SCN] 72 hours/yr (stride 1), 7 stress hours, peak background demand 89.7 GW in 2032, zonal 2025 shapes
+  PASS  72 representative hours
+  PASS  stress hours are Aug 18 HE19-21 and Feb 20 HE5-8 (CST)
+  PASS  stress hours stand for 726 h/yr
+  PASS  hour weights sum to 8,760
+  PASS  2028 peak background demand 86.21 GW
+  PASS  2030 peak background demand 87.95 GW
+  PASS  2032 peak background demand 89.72 GW
+  PASS  batteries available only in stress hours
+  PASS  2028 spare generation at the tightest stress hour 19.03 GW
+  PASS  2030 spare generation at the tightest stress hour 17.41 GW
+  PASS  2032 spare generation at the tightest stress hour 15.75 GW
+[DC ] 208 sites placed at the nearest bus; real MW (DC_SCALE=false)
+[DC ] existing 9.8 GW real -> 9.8 GW in the case; planned 121.5 GW real -> 121.5 GW
+  PASS  sites keep their real MW (DC_SCALE=false)
+  PASS  sites placed at their nearest bus (bus_coords.csv found)
+  PASS  every site on a >= 115 kV bus in its own zone
+[LDS] 126 data center requests, 120.8 GW in 2032 (50.7 GW in 2028), 38 PCLR, 12 below the 100 MW threshold size
+  126 studied loads, 120.8 GW requested in 2032
+stage 1 done
+===== ALL REQUESTED STAGES PASSED =====
