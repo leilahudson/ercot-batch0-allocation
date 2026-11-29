@@ -11,7 +11,7 @@ mkdir -p logs
 PART=${PART:-mit_normal}
 export HOUR_STRIDE=2 GRB_METHOD=2 GRB_NUMFOCUS=2 GRB_BARHOM=1 GRB_CROSSOVER=0 MIP_GAP=1e-5
 TL=$([ "$PART" = mit_normal ] && echo 12:00:00 || echo 1-12:00:00)
-sub() { sbatch -p "$PART" -t "$TL" "$@" run.sbatch; }
+sub() { sbatch -p "$PART" -t "$TL" --requeue "$@" run.sbatch; }
 
 case "$1" in
   baseline)
