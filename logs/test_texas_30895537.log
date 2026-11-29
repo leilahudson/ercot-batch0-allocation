@@ -149,3 +149,5 @@ Iteration    Objective       Primal Inf.    Dual Inf.      Time
    66963      handle free variables                        195s
    68175      handle free variables                        200s
    69286      handle free variables                        205s
+   70397      handle free variables                        210s
+   71710      handle free variables                        215s
