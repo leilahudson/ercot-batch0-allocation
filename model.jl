@@ -150,16 +150,17 @@ function solve_milp_lazy!(m, net::Network, sc::Scenario, Y; tag="")
     return st
 end
 
-# After a NUMERICAL_ERROR, re-solve with safer Gurobi settings: first barrier with crossover and NumericFocus 3,
-# then dual simplex. Returns true when a fallback was applied and the caller should re-solve.
+# After a NUMERICAL_ERROR, or Gurobi's SUBOPTIMAL (LOCALLY_SOLVED: barrier without crossover stopped just short
+# of its tolerances), re-solve with safer settings: first barrier with crossover and NumericFocus 3, then dual
+# simplex. Returns true when a fallback was applied and the caller should re-solve.
 const NUM_FALLBACKS = [["Crossover" => -1, "NumericFocus" => 3], ["Method" => 1, "NumericFocus" => 3]]
 function numeric_fallback!(m, st, tag, r)
-    (st == MOI.NUMERICAL_ERROR && SOLVER == "gurobi") || return false
+    (st in (MOI.NUMERICAL_ERROR, MOI.LOCALLY_SOLVED) && SOLVER == "gurobi") || return false
     k = get(m.obj_dict, :num_fallback, 0) + 1
     k > length(NUM_FALLBACKS) && return false
     for (p, v) in NUM_FALLBACKS[k]; set_optimizer_attribute(m, p, v); end
     m.obj_dict[:num_fallback] = k
-    @printf("[N-1 %s] round %d: NUMERICAL_ERROR, re-solving with %s\n", tag, r, join(["$p=$v" for (p, v) in NUM_FALLBACKS[k]], ", "))
+    @printf("[N-1 %s] round %d: %s, re-solving with %s\n", tag, r, st, join(["$p=$v" for (p, v) in NUM_FALLBACKS[k]], ", "))
     return true
 end
 
@@ -174,7 +175,11 @@ function solve_n1!(m, net::Network, sc::Scenario, Y; tag="", relax_first=false)
         st = termination_status(m)
         if !(st in (MOI.OPTIMAL, MOI.TIME_LIMIT) && has_values(m))
             numeric_fallback!(m, st, tag, r) && continue
-            @printf("[N-1 %s] round %d: status %s, stopping\n", tag, r, st); return st
+            if st == MOI.LOCALLY_SOLVED && has_values(m)      # still SUBOPTIMAL after every fallback: use it
+                @printf("[N-1 %s] round %d: WARNING accepting SUBOPTIMAL solution\n", tag, r)
+            else
+                @printf("[N-1 %s] round %d: status %s, stopping\n", tag, r, st); return st
+            end
         end
         obj = objective_value(m)                       # read before cuts modify the model
         t_solve = time() - t0; t_grb = solve_time(m); t1 = time()
@@ -213,7 +218,8 @@ function cut_rounds!(m, net::Network, sc::Scenario, Y; tag="")
         st = termination_status(m)
         if !(st in (MOI.OPTIMAL, MOI.TIME_LIMIT) && has_values(m))
             numeric_fallback!(m, st, tag, r) && continue
-            return st, false
+            (st == MOI.LOCALLY_SOLVED && has_values(m)) || return st, false
+            @printf("[N-1 %s] round %d: WARNING accepting SUBOPTIMAL solution\n", tag, r)
         end
         obj = objective_value(m)
         added, vmax = add_n1_cuts!(m, net, sc, Y)

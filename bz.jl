@@ -23,7 +23,7 @@ function run_bz(net::Network, sc::Scenario, lds::Vector{LargeLoad}; draw::Int=1,
                            - sum(sc.Nt[t] * net.gamma[g] * p[g, yi, t] for g in 1:net.ng, t in 1:sc.T)
                            - VOLL * sum(sc.Nt[t] * shed[n, yi, t] for n in 1:net.nb, t in 1:sc.T))
         st = solve_n1!(m, net, sc, yi:yi; tag="$tag y$(sc.years[yi])")
-        st == MOI.OPTIMAL || error("[$tag] SCOPF status $st")
+        st in (MOI.OPTIMAL, MOI.LOCALLY_SOLVED) || error("[$tag] SCOPF status $st")
         for k in 1:K
             amax[k, yi] = clamp(value(a[k]), 0.0, lds[k].L[yi])
             keep = lds[k].pclr ? amax[k, yi] > 1e-3 : amax[k, yi] >= lds[k].theta - 1e-6

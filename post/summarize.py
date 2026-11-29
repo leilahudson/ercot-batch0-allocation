@@ -1,6 +1,9 @@
 """Combine the results of one or more runs into the report's tables and figure.
 
-    python3 post/summarize.py results/full_s2 [results/full_s2_bat0.5 results/full_s2_bat0 ...]
+    python3 post/summarize.py results/full_s2 [results/full_s2_bat0.5 results/full_s2_bat0 ...] [--base-from DIR]
+
+--base-from DIR takes BASE (W0) from DIR for any folder whose own BASE is missing or NaN. BASE builds no upgrades,
+so the upgrade-cost runs (results/full_s2_C*) compute exactly the main study's W0.
 
 For each run folder it reads every summary_*.csv and bz_draws_*.csv (one per job) and writes, in that folder,
   main_table.csv     one row per model and study year, with dW = welfare - W0 (W0 = BASE, no large load)
@@ -94,8 +97,16 @@ def main_tex(s):
     return head + "\n" + "\n".join(lines) + "\n"
 
 
-def summarize(d):
-    s = add_dw(read_run(d))
+def summarize(d, base_from=None):
+    s = read_run(d)
+    base = s[s.model == "BASE"]
+    if base_from and (base.empty or base.welfare_M.isna().any()):
+        b2 = read_run(base_from)
+        b2 = b2[b2.model == "BASE"]
+        if len(b2) and b2.welfare_M.notna().all():
+            s = pd.concat([s[s.model != "BASE"], b2], ignore_index=True)
+            print(f"[{d}] BASE (W0) taken from {base_from}")
+    s = add_dw(s)
     s.to_csv(os.path.join(d, "main_table.csv"), index=False)
     open(os.path.join(d, "main_table.tex"), "w").write(main_tex(s))
     w0 = s[s.model == "BASE"].set_index("year").welfare_M.to_dict()
@@ -144,10 +155,14 @@ def plot_draws(d, g, s):
 
 
 def main():
-    dirs = sys.argv[1:] or ["results/full_s2"]
+    args = sys.argv[1:]
+    base_from = None
+    if "--base-from" in args:
+        i = args.index("--base-from"); base_from = args[i + 1]; del args[i:i + 2]
+    dirs = args or ["results/full_s2"]
     rows = []
     for d in dirs:
-        s, g = summarize(d)
+        s, g = summarize(d, base_from)
         tot = s.groupby("model").dW_M.sum()
         yl = s.year.max()
         f = lambda m, c: s[(s.model == m) & (s.year == yl)][c].iloc[0] if ((s.model == m) & (s.year == yl)).any() else float("nan")

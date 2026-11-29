@@ -11,6 +11,8 @@
 #        MODELS=opt3 N_LOADS=50 sbatch run.sbatch  (env vars pass through; MODELS = bz,opt1,opt2,opt3)
 
 module load julia gurobi
+# compile once for every CPU type on mit_normal and mit_preemptable (jobs share ~/.julia/compiled)
+export JULIA_CPU_TARGET="generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1);skylake-avx512,-rdrnd,base(1)"
 mkdir -p logs results
 
 export SOLVER=gurobi

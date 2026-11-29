@@ -27,7 +27,7 @@ function evaluate_fixed(net::Network, sc::Scenario, lds, a_fix, f_fix; tag="eval
     fix_allocation!(m; z=Float64.(a_fix .+ f_fix .> 1e-6), a=a_fix, f=f_fix)
     st = solve_n1!(m, net, sc, 1:length(sc.years); tag=tag)
     st == MOI.OPTIMAL || @printf("[%s] status %s\n", tag, st)
-    has_values(m) && return read_solution(m, net, sc, lds)
+    has_values(m) && st in (MOI.OPTIMAL, MOI.LOCALLY_SOLVED, MOI.TIME_LIMIT) && return read_solution(m, net, sc, lds)
     @printf("[%s] WARNING: no solution, this model's row will be NaN\n", tag)   # keep the other models running
     K, nY = length(lds), length(sc.years)
     nanv = fill(NaN, nY)
