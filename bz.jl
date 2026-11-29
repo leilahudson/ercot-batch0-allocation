@@ -16,7 +16,7 @@ function run_bz(net::Network, sc::Scenario, lds::Vector{LargeLoad}; draw::Int=1,
         @variable(m, 0 <= a[k=1:K] <= lds[k].L[yi])
         loads_at = [Int[] for _ in 1:net.nb]; for k in 1:K; push!(loads_at[lds[k].bus], k); end
         wd(n, y, t) = isempty(loads_at[n]) ? AffExpr(0.0) : sum(a[k] for k in loads_at[n])
-        add_network!(m, net, sc, yi:yi, wd)
+        add_network!(m, net, sc, yi:yi, wd; shed=BZ_SHED)
         for l in 1:net.nl; fix(m[:x][l, yi], 0.0; force=true); end
         p, shed = m[:p], m[:shed]
         @objective(m, Max, sum(lds[k].v * (1 + w[k]) * a[k] for k in 1:K)

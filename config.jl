@@ -88,6 +88,8 @@ const DELTA       = Dict(2028 => 1.0, 2030 => 1.0, 2032 => 1.0)   # \delta_y
 # large: one MW shed at the right bus can relieve a binding line enough to admit 100+ MW of load,
 # so a weak penalty lets the model trade background demand for large load.
 const VOLL        = _env("VOLL", 1.0e6)             # [$/MWh]
+const BZ_SHED     = _env("BZ_SHED", false)          # shed slack in BZ's SCOPF; not needed (a = 0 is always feasible) and its VOLL causes NUMERICAL_ERROR
+const EVAL_VOLL   = _env("EVAL_VOLL", 1.0e4)        # [$/MWh] shed penalty when evaluating a fixed allocation; only has to exceed gen cost and beta*v/8760
 const OPT_SHED    = _env("OPT_SHED", false)         # shed slack in OPT; off saves ~40% of OPT's variables
 
 # N-1 constraint generation 

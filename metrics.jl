@@ -23,7 +23,7 @@ end
 # generation and how much curtailable demand to serve (an LP). If zeroing or lowering an allocation
 # broke feasibility, it shows up as shed.
 function evaluate_fixed(net::Network, sc::Scenario, lds, a_fix, f_fix; tag="eval")
-    m = build_opt(net, sc, lds; variant=:ii, shed=true)   # a fixed allocation may need a little shed; keep the slack
+    m = build_opt(net, sc, lds; variant=:ii, shed=true, voll=EVAL_VOLL)   # a fixed allocation may need a little shed; keep the slack
     fix_allocation!(m; z=Float64.(a_fix .+ f_fix .> 1e-6), a=a_fix, f=f_fix)
     st = solve_n1!(m, net, sc, 1:length(sc.years); tag=tag)
     st == MOI.OPTIMAL || @printf("[%s] status %s\n", tag, st)

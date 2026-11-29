@@ -307,7 +307,7 @@ end
 #   variant :i   firm only   (f = 0, x = 0)
 #   variant :ii  + curtailable (x = 0)
 #   variant :iii + upgrades
-function build_opt(net::Network, sc::Scenario, lds::Vector{LargeLoad}; variant::Symbol=:iii, shed::Bool=OPT_SHED)
+function build_opt(net::Network, sc::Scenario, lds::Vector{LargeLoad}; variant::Symbol=:iii, shed::Bool=OPT_SHED, voll::Float64=VOLL)
     m = new_model()
     K, Y, T = 1:length(lds), 1:length(sc.years), 1:sc.T
     @variable(m, a[K, Y] >= 0)                       # firm allocation
@@ -352,7 +352,7 @@ function build_opt(net::Network, sc::Scenario, lds::Vector{LargeLoad}; variant::
     @expression(m, served[yi=Y], sum(lds[k].v * (a[k, yi] + BETA * sum(sc.Nt[t] / N_YR * q[k, yi, t] for t in T)) for k in K))
     @expression(m, gencost[yi=Y], sum(sc.Nt[t] * net.gamma[g] * p[g, yi, t] for g in 1:net.ng, t in T))
     @expression(m, upgcost[yi=Y], sum(net.C[l] * x[l, yi] for l in 1:net.nl if net.expand[l]))
-    @expression(m, shedcost[yi=Y], VOLL * sum(sc.Nt[t] * shed[n, yi, t] for n in 1:net.nb, t in T))
+    @expression(m, shedcost[yi=Y], voll * sum(sc.Nt[t] * shed[n, yi, t] for n in 1:net.nb, t in T))
     @objective(m, Max, sum(DELTA[yr[yi]] * (served[yi] - gencost[yi] - upgcost[yi] - shedcost[yi]) for yi in Y))
     return m
 end
