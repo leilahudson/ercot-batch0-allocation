@@ -1,6 +1,6 @@
 # network.jl — MATPOWER reader, DC shift factors (PTDF) and outage factors (LODF)
 
-using LinearAlgebra, SparseArrays, Statistics
+using LinearAlgebra, SparseArrays, Statistics, CSV, DataFrames
 
 struct Network
     nb::Int; nl::Int; ng::Int
@@ -38,23 +38,42 @@ function _mp_cells(txt, name)
     return [strip(strip(s), [';', '\'']) for s in split(m.captures[1]) if !isempty(strip(s))]
 end
 
-function load_network(file::String=CASE_FILE)
+function load_network(file::String=CASE_FILE; upg_file::String=BASE_UPG_CSV)
     txt = read(file, String)
     base = parse(Float64, match(r"mpc\.baseMVA\s*=\s*([\d.]+)", txt).captures[1])
     B = _mp_block(txt, "bus"); G = _mp_block(txt, "gen"); L = _mp_block(txt, "branch")
     gc = _mp_block(txt, "gencost"); fuel = String.(_mp_cells(txt, "genfuel"))
     isempty(fuel) && (fuel = fill("unk", size(G, 1)))
+    # Texas2k: mpc.gen_data holds the unit type. Its genfuel calls batteries "other", which would make
+    # them always-available free capacity, so the type is used instead.
+    gtype = String.(_mp_cells(txt, "gen_data"))
+    if length(gtype) == size(G, 1)
+        tmap = Dict("wd" => "wind", "pv" => "solar", "hy" => "hydro", "es" => "battery")
+        fuel = [get(tmap, t, t) for t in gtype]
+    end
 
     # buses
     bus_id = Int.(B[:, 1]); idx = Dict(b => i for (i, b) in enumerate(bus_id))
     slack = findfirst(==(3), Int.(B[:, 2]))
 
     # in-service branches only
-    on = L[:, 11] .> 0; L = L[on, :]
+    on = L[:, 11] .> 0; row_on = findall(on); L = L[on, :]
     fr = [idx[Int(v)] for v in L[:, 1]]; to = [idx[Int(v)] for v in L[:, 2]]
     tap = [t == 0 ? 1.0 : t for t in L[:, 9]]
     b = base ./ (L[:, 4] .* tap)                 # MW per rad, phase shifts ignored
-    rate = L[:, 6]
+    rate = copy(L[:, 6])
+    # base reinforcement (prep/prepare_texas2k.py): rating added so background demand is N-1 secure in
+    # every study year. It is part of the network for BZ and OPT alike; x is built on top of it.
+    if isfile(upg_file)
+        ru = CSV.read(upg_file, DataFrame)
+        pos = Dict(r => i for (i, r) in enumerate(row_on))
+        for r in eachrow(ru)
+            i = pos[r.branch_row]
+            @assert (Int(L[i, 1]), Int(L[i, 2])) == (r.fbus, r.tbus) "base reinforcement row $(r.branch_row) does not match the case"
+            rate[i] += r.add_MW
+        end
+        @printf("[NET] base reinforcement: %d branches, %.0f MW added to ratings\n", nrow(ru), sum(ru.add_MW))
+    end
     expand = L[:, 9] .== 0                       # lines can be upgraded, transformers cannot
     xmed = median(L[expand, 4])
     C = UPG_COST .* L[:, 4] ./ xmed              # reactance as a length proxy (no line lengths in the case)

@@ -1,0 +1,110 @@
+Set parameter LicenseID to value 134731
+Set parameter GURO_PAR_SPECIAL
+Set parameter TokenServer to value "engaging-license-001"
+[NET] base reinforcement: 73 branches, 2470 MW added to ratings
+[NET] 2751 buses, 5344 branches (3993 expandable), 1099 gens, 85.8 GW load, 166.5 GW gen, 835 radial outages skipped
+[DC ] 208 sites placed at the nearest bus; real MW (DC_SCALE=false)
+[DC ] existing 9.8 GW real -> 9.8 GW in the case; planned 121.5 GW real -> 121.5 GW
+[SCN] 13 hours/yr (stride 12), 7 stress hours, peak background demand 88.3 GW in 2032, zonal 2025 shapes
+[SCN] existing data centers: left inside zone load (EXISTING_AT_SITES=false)
+[LDS] 10 data center requests, 13.7 GW in 2032 (5.6 GW in 2028), 1 PCLR, 0 below the 100 MW threshold size
+Set parameter Threads to value 16
+Set parameter MIPGap to value 0.005
+Set parameter TimeLimit to value 14400
+Set parameter Method to value -1
+Set parameter NodefileStart to value 8
+Set parameter Threads to value 16
+Set parameter MIPGap to value 0.005
+Set parameter TimeLimit to value 14400
+Set parameter Method to value -1
+Set parameter NodefileStart to value 8
+Set parameter Threads to value 16
+Set parameter MIPGap to value 0.005
+Set parameter TimeLimit to value 14400
+Set parameter Method to value -1
+Set parameter NodefileStart to value 8
+Set parameter Threads to value 16
+Set parameter MIPGap to value 0.005
+Set parameter TimeLimit to value 14400
+Set parameter Method to value -1
+Set parameter NodefileStart to value 8
+[BZ 1] welfare -10347.2 $M (sum over years), 770s
+Set parameter Threads to value 16
+Set parameter MIPGap to value 0.005
+Set parameter TimeLimit to value 14400
+Set parameter Method to value -1
+Set parameter NodefileStart to value 8
+Set parameter Threads to value 16
+Set parameter MIPGap to value 0.005
+Set parameter TimeLimit to value 14400
+Set parameter Method to value -1
+Set parameter NodefileStart to value 8
+Set parameter Threads to value 16
+Set parameter MIPGap to value 0.005
+Set parameter TimeLimit to value 14400
+Set parameter Method to value -1
+Set parameter NodefileStart to value 8
+Set parameter Threads to value 16
+Set parameter MIPGap to value 0.005
+Set parameter TimeLimit to value 14400
+Set parameter Method to value -1
+Set parameter NodefileStart to value 8
+[BZ 2] welfare -10347.2 $M (sum over years), 852s
+Set parameter Threads to value 16
+Set parameter MIPGap to value 0.005
+Set parameter TimeLimit to value 14400
+Set parameter Method to value -1
+Set parameter NodefileStart to value 8
+[N-1 OPT-i] start candidate 'LP rounded': 26 of 30 load-years admitted, status OPTIMAL, obj -1.0337e+10
+[N-1 OPT-i] start candidate 'LP rounded at half threshold': 27 of 30 load-years admitted, status OPTIMAL, obj -1.0310e+10
+[N-1 OPT-i] MIP start from 'LP rounded at half threshold', obj -1.0310e+10; LP bound -1.0295e+10, gap 0.15%
+Set parameter Threads to value 16
+Set parameter MIPGap to value 0.005
+Set parameter TimeLimit to value 14400
+Set parameter Method to value -1
+Set parameter NodefileStart to value 8
+[N-1 OPT-i] MILP with lazy N-1: status OPTIMAL, 3 integer solutions checked, 247 lazy cuts, 237s
+[N-1 OPT-i] incumbent -1.0310e+10, best bound -1.0273e+10, gap 0.37%
+[OPT-i] status OPTIMAL, obj -1.0310e+10, 1075s
+[OPT-ii] warm start from i
+[N-1 OPT-ii] start candidate 'warm start': 27 of 30 load-years admitted, status OPTIMAL, obj -1.0310e+10
+[N-1 OPT-ii] start candidate 'LP rounded': 26 of 30 load-years admitted, status OPTIMAL, obj -1.0337e+10
+[N-1 OPT-ii] start candidate 'LP rounded at half threshold': 27 of 30 load-years admitted, status OPTIMAL, obj -1.0310e+10
+[N-1 OPT-ii] MIP start from 'warm start', obj -1.0310e+10; LP bound -1.0295e+10, gap 0.15%
+Set parameter Threads to value 16
+Set parameter MIPGap to value 0.005
+Set parameter TimeLimit to value 14400
+Set parameter Method to value -1
+Set parameter NodefileStart to value 8
+[N-1 OPT-ii] MILP with lazy N-1: status OPTIMAL, 3 integer solutions checked, 256 lazy cuts, 251s
+[N-1 OPT-ii] incumbent -1.0310e+10, best bound -1.0265e+10, gap 0.44%
+[OPT-ii] status OPTIMAL, obj -1.0310e+10, 1129s
+[OPT-iii] warm start from ii
+[N-1 OPT-iii] start candidate 'warm start': 27 of 30 load-years admitted, status OPTIMAL, obj -7.5331e+09
+[N-1 OPT-iii] start candidate 'LP rounded': 27 of 30 load-years admitted, status OPTIMAL, obj -7.5331e+09
+[N-1 OPT-iii] start candidate 'LP rounded at half threshold': 27 of 30 load-years admitted, status OPTIMAL, obj -7.5331e+09
+[N-1 OPT-iii] MIP start from 'LP rounded', obj -7.5331e+09; LP bound -7.5331e+09, gap -0.00%
+[N-1 OPT-iii] MILP with lazy N-1: status OPTIMAL, 3 integer solutions checked, 206 lazy cuts, 423s
+[N-1 OPT-iii] incumbent -7.5331e+09, best bound -7.5331e+09, gap 0.00%
+[OPT-iii] status OPTIMAL, obj -7.5331e+09, 1227s
+
+15×17 DataFrame
+ Row │ model    year   firm_GW  total_GW  curt_served_avg_GW  MW_equiv_GW  n_admitted  n_zeroed_by_threshold  removed_by_threshold_GW  cost_M   welfare_M  served_value_M  gen_cost_M  upg_cost_M  upg_GW   shed_MWh  solve_s
+     │ String   Int64  Float64  Float64   Float64             Float64      Int64       Int64                  Float64                  Float64  Float64    Float64         Float64     Float64     Float64  Float64   Float64
+─────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   1 │ BZ_min    2028  2.09183   3.50044         0.000105557      2.0919            8                      2                0.150576   5760.0    -3668.1          2091.9      5760.0       0.0     0.0           0.0   768.863
+   2 │ BZ_min    2030  2.59838   5.67821         0.000105557      2.59845           9                      1                0.0570161  6098.62   -3500.17         2598.45     6098.62      0.0     0.0           0.0   768.863
+   3 │ BZ_min    2032  3.3311    6.92428         0.0              3.3311            9                      1                0.0829713  6510.04   -3178.94         3331.1      6510.04      0.0     0.0           0.0   768.863
+   4 │ BZ_max    2028  2.09183   3.50044         0.000105557      2.0919            8                      2                0.150576   5760.0    -3668.1          2091.9      5760.0       0.0     0.0           0.0   768.863
+   5 │ BZ_max    2030  2.59838   5.67821         0.000105557      2.59845           9                      1                0.0570161  6098.62   -3500.17         2598.45     6098.62      0.0     0.0           0.0   768.863
+   6 │ BZ_max    2032  3.3311    6.92428         0.0              3.3311            9                      1                0.0829713  6510.04   -3178.94         3331.1      6510.04      0.0     0.0           0.0   768.863
+   7 │ OPT_i     2028  2.10904   2.10904         0.0              2.10904           8                      0                0.0        5768.42   -3659.38         2109.04     5768.42      0.0     0.0           0.0  1074.73
+   8 │ OPT_i     2030  2.61578   2.61578         0.0              2.61578           9                      0                0.0        6110.6    -3494.82         2615.78     6110.6       0.0     0.0           0.0  1074.73
+   9 │ OPT_i     2032  3.44577   3.44577         0.0              3.44577          10                      0                0.0        6602.03   -3156.26         3445.77     6602.03      0.0     0.0           0.0  1074.73
+  10 │ OPT_ii    2028  2.10904   3.5174          0.0              2.10904           8                      0                0.0        5768.42   -3659.38         2109.04     5768.42      0.0     0.0           0.0  1129.25
+  11 │ OPT_ii    2030  2.61578   5.69536         0.0              2.61578           9                      0                0.0        6110.6    -3494.82         2615.78     6110.6       0.0     0.0           0.0  1129.25
+  12 │ OPT_ii    2032  3.44577   7.0387          0.0              3.44577          10                      0                0.0        6602.03   -3156.26         3445.77     6602.03      0.0     0.0           0.0  1129.25
+  13 │ OPT_iii   2028  2.75102   4.01632         0.0              2.75102           8                      0                0.0        5832.61   -3081.6          2751.02     5800.5      32.1119  2.05924       0.0  1227.37
+  14 │ OPT_iii   2030  3.73836   6.67488         0.0              3.73836           9                      0                0.0        6272.18   -2533.82         3738.36     6199.27     72.9075  2.88128       0.0  1227.37
+  15 │ OPT_iii   2032  4.80283   8.2527          0.0              4.80283          10                      0                0.0        6720.49   -1917.66         4802.83     6635.77     84.719   3.41048       0.0  1227.37
+results in /orcd/home/002/lshudson/15S09/batch0/results/pilot

@@ -17,15 +17,33 @@ const START_TIME  = _env("START_TIME", 1200.0)      # s per solve when testing a
 const VERBOSE     = _env("VERBOSE", false)          # solver log on/off
 const GRB_NODEFILE = _env("GRB_NODEFILE", 8.0)      # GB of branch-and-bound nodes held in memory before Gurobi writes them to disk (0 = never)
 const GRB_METHOD  = _env("GRB_METHOD", -1)          # Gurobi Method for OPT: -1 auto, 1 dual simplex, 2 barrier
+const GRB_NUMFOCUS = _env("GRB_NUMFOCUS", 0)        # Gurobi NumericFocus 0-3: higher is slower but more careful (try 2 after NUMERICAL_ERROR)
+const GRB_BARHOM  = _env("GRB_BARHOM", -1)          # Gurobi BarHomogeneous: 1 helps barrier on hard or badly scaled LPs
 
 # data
+# CASE_NAME picks the network and its inputs:
+#   "texas2k"     TAMU Texas2k series25 (2,751 buses) with the TA's 2025 nodal data, built by prep/prepare_texas2k.py
+#                 into data/texas2k. Its zones carry ERCOT's real 2025 load, so data center sites keep their real MW.
+#   "activsg2000" ACTIVSg2000 (2,000 buses) with EIA-930 zonal shapes (prep/prepare_ercot_inputs.py), sites scaled to the case
+const CASE_NAME   = _env("CASE_NAME", "texas2k")
 const DATA_DIR    = joinpath(@__DIR__, "data")
-const CASE_FILE   = _env("CASE_FILE", joinpath(DATA_DIR, "case_ACTIVSg2000.m"))
-const PROFILE_CSV = _env("PROFILE_CSV", joinpath(DATA_DIR, "profiles.csv"))              # 3 real 2025 ERCOT days, from prep/prepare_ercot_inputs.py
+const CASE_DIR    = CASE_NAME == "texas2k" ? joinpath(DATA_DIR, "texas2k") : DATA_DIR
+const CASE_FILE   = _env("CASE_FILE", CASE_NAME == "texas2k" ? joinpath(CASE_DIR, "Texas2k_series25_2025.m") :
+                                                              joinpath(DATA_DIR, "case_ACTIVSg2000.m"))
+const PROFILE_CSV = _env("PROFILE_CSV", joinpath(CASE_DIR, "profiles.csv"))              # 3 real 2025 ERCOT days
+const GEN_AVAIL_CSV = _env("GEN_AVAIL_CSV", joinpath(CASE_DIR, "gen_avail.csv"))         # optional: hourly factor per generator (rows = profile rows)
+const BASE_UPG_CSV = _env("BASE_UPG_CSV", joinpath(CASE_DIR, "base_reinforcement.csv"))  # optional: MW added to branch ratings before the study
 const ZONE_CSV    = _env("ZONE_CSV", joinpath(DATA_DIR, "zone_requests.csv"))            # zonal shares, only for LOADS_SOURCE=sample
 const DC_CSV      = _env("DC_CSV", joinpath(DATA_DIR, "dc_sites.csv"))                   # ERCOT data center sites (Thomas Lee's data_bundle)
-const ZPEAK_CSV   = _env("ZPEAK_CSV", joinpath(DATA_DIR, "zone_peaks_2025.csv"))         # 2025 weather-zone peaks
-const COORD_CSV   = _env("COORD_CSV", joinpath(DATA_DIR, "activsg2000_bus_coords.csv"))  # bus_id,lat,lon; optional
+const ZPEAK_CSV   = _env("ZPEAK_CSV", joinpath(DATA_DIR, "zone_peaks_2025.csv"))         # 2025 weather-zone peaks, only for DC_SCALE=true
+const COORD_CSV   = _env("COORD_CSV", CASE_NAME == "texas2k" ? joinpath(CASE_DIR, "bus_coords.csv") :
+                                                              joinpath(DATA_DIR, "activsg2000_bus_coords.csv"))  # bus_id,lat,lon; optional
+const DC_SCALE    = _env("DC_SCALE", CASE_NAME != "texas2k")  # scale site MW by (case zone load / 2025 zone peak)
+# Batteries (no storage model): available at BATTERY_AF x Pmax in the hours BATTERY_HOURS names, 0 otherwise.
+# "stress" counts them only in stress hours, where they would discharge; "all" counts them in every hour.
+# The energy limit is ignored, so a stress block of 3-4 consecutive hours at full output overstates them.
+const BATTERY_AF    = _env("BATTERY_AF", 1.0)
+const BATTERY_HOURS = _env("BATTERY_HOURS", "stress")
 const OUT_DIR     = _env("OUT_DIR", joinpath(@__DIR__, "results"))
 
 # study years and hours
