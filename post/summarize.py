@@ -34,7 +34,7 @@ def read_csvs(files):
         try:
             out.append(pd.read_csv(f).assign(src=os.path.basename(f)))
         except pd.errors.EmptyDataError:
-            print(f"skipping empty file {f}")
+            pass                                   # BZ jobs with BZ_EVAL=false write an empty summary
     return pd.concat(out, ignore_index=True) if out else None
 
 
@@ -62,8 +62,7 @@ def draws_per_year(d, warn=False):
     b = b[b.draw.isin(full[full == b.year.nunique()].index)]      # only draws with every year evaluated
     hi = b[b.shed_MWh > 1.0] if warn else b.iloc[0:0]
     for (dr, src), x in hi.groupby(["draw", "src"]):
-        print(f"[{d}] WARNING draw {dr} ({src}) has background shed {x.shed_MWh.max():.1f} MWh/yr; "
-              f"check its evaluation finished the N-1 check")
+        print(f"[{d}] draw {dr} ({src}): background shed {x.shed_MWh.max():.1f} MWh/yr")
     return b
 
 
@@ -144,6 +143,8 @@ def summarize(d, base_from=None):
         print(f"\n== {d}: no results yet, skipped")
         return None, None
     base = s[s.model == "BASE"]
+    if base_from is None and "beta" in os.path.basename(os.path.normpath(d)):
+        base_from = os.path.join(os.path.dirname(os.path.normpath(d)), "full_s2")   # W0 does not depend on beta
     if base_from and (base.empty or base.welfare_M.isna().any()):
         b2 = read_run(base_from)
         b2 = b2[b2.model == "BASE"] if b2 is not None else pd.DataFrame()
