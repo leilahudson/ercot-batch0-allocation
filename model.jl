@@ -141,8 +141,11 @@ function solve_milp_lazy!(m, net::Network, sc::Scenario, Y; tag="")
     st = termination_status(m)
     @printf("[N-1 %s] MILP with lazy N-1: status %s, %d integer solutions checked, %d lazy cuts, %.0fs\n",
             tag, st, ncb[], ncut[], time() - t0)
-    has_values(m) && @printf("[N-1 %s] incumbent %.4e, best bound %.4e, gap %.2f%%\n", tag, objective_value(m),
-                             objective_bound(m), 100 * relative_gap(m))
+    if has_values(m)                  # Gurobi may not report a bound after TIME_LIMIT with lazy constraints
+        bnd = try objective_bound(m) catch; NaN end
+        @printf("[N-1 %s] incumbent %.4e, best bound %.4e, gap %.2f%%\n", tag, objective_value(m), bnd,
+                100 * abs(bnd - objective_value(m)) / max(abs(objective_value(m)), 1e-9))
+    end
     if has_values(m)                  # check the final solution against every outage once more (adds nothing)
         added, vmax = find_n1_cuts!(m, net, sc, Y, value, con -> nothing; keys=Set{NTuple{5,Int}}())
         vmax > 0.1 && @printf("[N-1 %s] WARNING: final solution violates N-1 by %.1f MW (%d limits)\n", tag, vmax, added)   # below 0.1 MW is solver tolerance
