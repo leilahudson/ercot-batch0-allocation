@@ -15,6 +15,7 @@ const BZ_FIRST = parse(Int, get(ENV, "BZ_FIRST", "1"))
 const DRAWS   = BZ_FIRST:(BZ_FIRST + BZ_DRAWS - 1)
 const BZ_FROM = get(ENV, "BZ_FROM", "")             # bzeval: folder with the saved BZ allocations
 const DO_BZ   = "bz" in MODELS || "bzeval" in MODELS
+const BZ_EVAL = get(ENV, "BZ_EVAL", "true") == "true"   # false: MODELS=bz only saves allocations; score them with bzeval
 const JOB_TAG = join(MODELS, "_") * (DO_BZ ? "_d$(first(DRAWS))-$(last(DRAWS))" : "")   # names this job's output files
 const RUN_TAG = get(ENV, "RUN_TAG", "texas_$(CASE_NAME)_n$(N_LOADS)_s$(HOUR_STRIDE)_seed$(SEED)_bat$(BATTERY_AF)")
 
@@ -95,6 +96,13 @@ if DO_BZ
             a_bz, f_bz, amax_bz = read_bz_alloc(src, sc, lds)
         else
             a_bz, f_bz, amax_bz = run_bz(net, sc, lds; draw=d, tag="BZ $d")
+            # save the allocation before the evaluation, so a slow or failed evaluation does not lose the SCOPF work
+            K0, nY0 = size(a_bz)
+            write_allocations(dir, "BZ_draw$(d)", (a=a_bz, f=f_bz, qavg=zeros(K0, nY0)), sc, lds; amax=amax_bz)
+            if !BZ_EVAL
+                @printf("[BZ %d] allocation saved, evaluation left to bzeval, %.0fs\n", d, time() - t0); flush(stdout)
+                continue
+            end
         end
         sol = evaluate_fixed(net, sc, lds, a_bz, f_bz; tag="BZ eval $d")
         rr = summary_rows("BZ", sol, sc, lds; amax=amax_bz, solve_s=time() - t0)
