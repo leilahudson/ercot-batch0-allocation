@@ -13,11 +13,13 @@ For each run folder it reads every summary_*.csv and bz_draws_*.csv (one per job
 With more than one folder it also writes results/sensitivity.csv and .tex, one row per folder.
 
 BZ_min and BZ_max are the draws with the lowest and highest welfare summed over years, across all BZ jobs.
+When a draw appears in more than one bz_draws file (re-scored with bzeval, or rerun), the newest file wins.
+MW_equiv for BZ uses beta from a folder name containing beta<value>, else 0.7.
 OPT (iii) is also compared with BASE_iii (no large load, upgrades allowed), when that run exists:
 dW_iii_vs_base3 removes the part of the upgrade gain that comes from cheaper dispatch of background demand.
 Needs pandas (on ORCD: module load miniforge).
 """
-import glob, os, sys
+import glob, os, re, sys
 import pandas as pd
 
 ORDER = ["BASE", "BASE_iii", "BZ_min", "BZ_max", "OPT_i", "OPT_ii", "OPT_iii"]
@@ -25,29 +27,69 @@ LABEL = {"BZ_min": "BZ, lowest draw", "BZ_max": "BZ, highest draw", "OPT_i": "OP
          "OPT_iii": "OPT (iii)"}
 
 
-def read_run(d):
-    files = sorted(glob.glob(os.path.join(d, "summary_*.csv")))
-    if not files:
-        sys.exit(f"no summary_*.csv in {d}")
-    parts = []
+def read_csvs(files):
+    """Read each file with its name in src; an empty file (a job that has not written yet) is skipped."""
+    out = []
     for f in files:
-        x = pd.read_csv(f)
-        x["src"] = os.path.basename(f)
-        parts.append(x)
-    s = pd.concat(parts, ignore_index=True)
-    # BZ_min / BZ_max: one pair per BZ job; keep the global lowest and highest by welfare summed over years
-    bz = s[s.model.isin(["BZ_min", "BZ_max"])]
-    bad = bz.groupby(["src", "model"]).welfare_M.apply(lambda w: w.isna().any())
-    bz = bz[~bz.set_index(["src", "model"]).index.isin(bad[bad].index)]   # a draw whose evaluation failed has NaN welfare
+        try:
+            out.append(pd.read_csv(f).assign(src=os.path.basename(f)))
+        except pd.errors.EmptyDataError:
+            print(f"skipping empty file {f}")
+    return pd.concat(out, ignore_index=True) if out else None
+
+
+def by_mtime(files):
+    """Oldest first, so drop_duplicates(keep="last") keeps the newest result (a re-scored draw or a rerun)."""
+    return sorted(files, key=os.path.getmtime)
+
+
+def run_beta(d):
+    m = re.search(r"beta([0-9.]+)", os.path.basename(os.path.normpath(d)))
+    return float(m.group(1).rstrip(".")) if m else 0.7
+
+
+def draws_per_year(d, warn=False):
+    """Every BZ draw and year, newest file winning; failed evaluations (NaN welfare) dropped."""
+    files = by_mtime(glob.glob(os.path.join(d, "bz_draws_d*.csv")))
+    if not files:
+        return None
+    b = read_csvs(files)
+    if b is None:
+        return None
+    b = b.drop_duplicates(["draw", "year"], keep="last")
+    b = b[b.welfare_M.notna()]
+    full = b.groupby("draw").year.nunique()
+    b = b[b.draw.isin(full[full == b.year.nunique()].index)]      # only draws with every year evaluated
+    hi = b[b.shed_MWh > 1.0] if warn else b.iloc[0:0]
+    for (dr, src), x in hi.groupby(["draw", "src"]):
+        print(f"[{d}] WARNING draw {dr} ({src}) has background shed {x.shed_MWh.max():.1f} MWh/yr; "
+              f"check its evaluation finished the N-1 check")
+    return b
+
+
+def read_run(d):
+    files = by_mtime(glob.glob(os.path.join(d, "summary_*.csv")))
+    if not files:
+        return None
+    s = read_csvs(files)
+    if s is None:
+        return None
     keep = s[~s.model.isin(["BZ_min", "BZ_max"])]
-    if len(bz):
-        tot = bz.groupby(["src", "model"]).welfare_M.sum().reset_index()
-        lo = tot.loc[tot.welfare_M.idxmin()]; hi = tot.loc[tot.welfare_M.idxmax()]
-        pick_lo = bz[(bz.src == lo.src) & (bz.model == lo.model)].assign(model="BZ_min")
-        pick_hi = bz[(bz.src == hi.src) & (bz.model == hi.model)].assign(model="BZ_max")
-        keep = pd.concat([keep, pick_lo, pick_hi], ignore_index=True)
-    # a model run twice (e.g. a rerun) keeps its last file
-    keep = keep.drop_duplicates(["model", "year"], keep="last")
+    keep = keep.drop_duplicates(["model", "year"], keep="last")     # a model run twice keeps its newest file
+    # BZ_min / BZ_max come from the deduplicated per-draw results, so a re-scored draw replaces its old value
+    b = draws_per_year(d)
+    if b is not None and len(b):
+        beta = run_beta(d)
+        tot = b.groupby("draw").welfare_M.sum()
+        picks = []
+        for lab, dr in (("BZ_min", tot.idxmin()), ("BZ_max", tot.idxmax())):
+            x = b[b.draw == dr].copy()
+            x["model"] = lab
+            x["MW_equiv_GW"] = x.firm_GW + beta * x.curt_served_avg_GW
+            x["upg_GW"] = 0.0; x["upg_cost_M"] = 0.0                  # BZ builds no upgrades
+            x["bz_draw"] = dr
+            picks.append(x.drop(columns=["draw"]))
+        keep = pd.concat([keep] + picks, ignore_index=True)
     return keep
 
 
@@ -63,17 +105,16 @@ def add_dw(s):
 
 
 def bz_draws(d, w0):
-    files = sorted(glob.glob(os.path.join(d, "bz_draws_*.csv")))
-    if not files:
+    b = draws_per_year(d, warn=True)
+    if b is None or not len(b):
         return None
-    b = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
-    b = b[b.welfare_M.notna()].drop_duplicates(["draw", "year"], keep="last")   # failed evaluations (NaN) are dropped
+    b = b.copy()
     b["dW_M"] = b.apply(lambda r: r.welfare_M - w0.get(r.year, float("nan")), axis=1)
-    full = b.groupby("draw").year.nunique()
-    b = b[b.draw.isin(full[full == b.year.nunique()].index)]   # only draws with every year evaluated
-    g = b.groupby("draw").agg(welfare_M=("welfare_M", "sum"), dW_M=("dW_M", "sum"),
+    b = b.sort_values(["draw", "year"])
+    g = b.groupby("draw").agg(welfare_M=("welfare_M", "sum"), dW_M=("dW_M", lambda x: x.sum(min_count=len(x))),
                               firm_GW_2032=("firm_GW", "last"), n_zeroed_2032=("n_zeroed_by_threshold", "last"),
-                              removed_GW_2032=("removed_by_threshold_GW", "last")).reset_index()
+                              removed_GW_2032=("removed_by_threshold_GW", "last"),
+                              max_shed_MWh=("shed_MWh", "max"), src=("src", "last")).reset_index()
     return g
 
 
@@ -91,7 +132,7 @@ def main_tex(s):
         last = x[x.year == yl].iloc[0]
         lines.append(" & ".join([LABEL[m], fmt(last.firm_GW, 2), fmt(last.MW_equiv_GW, 2), str(int(last.n_admitted)),
                                  str(int(last.n_zeroed_by_threshold)) if m.startswith("BZ") else "--",
-                                 fmt(last.upg_GW, 2), fmt(x.upg_cost_M.sum()), fmt(x.dW_M.sum())]) + r" \\")
+                                 fmt(last.upg_GW, 2), fmt(x.upg_cost_M.sum()), fmt(x.dW_M.sum(min_count=len(x)))]) + r" \\")
     head = (f"% Model & firm GW {yl} & MW-equiv GW {yl} & admitted {yl} & zeroed by threshold {yl} & "
             f"upgrades GW {yl} & upgrade cost $M (sum of years) & dW $M (sum of years)")
     return head + "\n" + "\n".join(lines) + "\n"
@@ -99,10 +140,13 @@ def main_tex(s):
 
 def summarize(d, base_from=None):
     s = read_run(d)
+    if s is None:
+        print(f"\n== {d}: no results yet, skipped")
+        return None, None
     base = s[s.model == "BASE"]
     if base_from and (base.empty or base.welfare_M.isna().any()):
         b2 = read_run(base_from)
-        b2 = b2[b2.model == "BASE"]
+        b2 = b2[b2.model == "BASE"] if b2 is not None else pd.DataFrame()
         if len(b2) and b2.welfare_M.notna().all():
             s = pd.concat([s[s.model != "BASE"], b2], ignore_index=True)
             print(f"[{d}] BASE (W0) taken from {base_from}")
@@ -110,13 +154,14 @@ def summarize(d, base_from=None):
     s.to_csv(os.path.join(d, "main_table.csv"), index=False)
     open(os.path.join(d, "main_table.tex"), "w").write(main_tex(s))
     w0 = s[s.model == "BASE"].set_index("year").welfare_M.to_dict()
-    if not w0:
-        print(f"[{d}] WARNING: no BASE run, dW is NaN (run MODELS=base for this folder)")
+    if not w0 or any(pd.isna(v) for v in w0.values()):
+        print(f"[{d}] WARNING: BASE (W0) missing or NaN here, so dW is NaN; rerun MODELS=base or pass --base-from DIR")
     g = bz_draws(d, w0)
     if g is not None:
         g.to_csv(os.path.join(d, "bz_draws_all.csv"), index=False)
         plot_draws(d, g, s)
-    tot = s.groupby("model").agg(dW_M=("dW_M", "sum"), welfare_M=("welfare_M", "sum")).reindex(
+    nan_sum = lambda x: x.sum(min_count=len(x))      # any NaN year makes the sum NaN instead of 0
+    tot = s.groupby("model").agg(dW_M=("dW_M", nan_sum), welfare_M=("welfare_M", nan_sum)).reindex(
         [m for m in ORDER if m in set(s.model)])
     print(f"\n== {d}")
     print(tot.round(1).to_string())
@@ -163,7 +208,9 @@ def main():
     rows = []
     for d in dirs:
         s, g = summarize(d, base_from)
-        tot = s.groupby("model").dW_M.sum()
+        if s is None:
+            continue
+        tot = s.groupby("model").dW_M.agg(lambda x: x.sum(min_count=len(x)))
         yl = s.year.max()
         f = lambda m, c: s[(s.model == m) & (s.year == yl)][c].iloc[0] if ((s.model == m) & (s.year == yl)).any() else float("nan")
         rows.append(dict(run=os.path.basename(os.path.normpath(d)),
@@ -173,7 +220,7 @@ def main():
                          OPT_i_dW_M=tot.get("OPT_i", float("nan")), OPT_ii_dW_M=tot.get("OPT_ii", float("nan")),
                          OPT_iii_dW_M=tot.get("OPT_iii", float("nan")),
                          BZ_max_firm_GW=f("BZ_max", "firm_GW"), OPT_ii_firm_GW=f("OPT_ii", "firm_GW")))
-    if len(dirs) > 1:
+    if len(rows) > 1:
         t = pd.DataFrame(rows)
         out = os.path.join(os.path.dirname(os.path.normpath(dirs[0])), "sensitivity")
         t.to_csv(out + ".csv", index=False)
