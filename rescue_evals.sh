@@ -17,6 +17,7 @@ bad()   { case "$1" in TIMEOUT|FAILED|NODE_FAIL|OUT_OF_MEMORY|BOOT_FAIL|DEADLINE
 envs()  {   # folder -> env assignments for run.sbatch
   case "$1" in
     full_s2)          echo "RUN_TAG=full_s2 BZ_FROM=results/full_s2";;
+    full_s2_ty)       echo "RUN_TAG=full_s2_ty THETA_YEARLY=true BZ_FROM=results/full_s2";;
     full_s2_bat0)     echo "RUN_TAG=full_s2_bat0 BATTERY_AF=0 BZ_FROM=results/full_s2_bat0";;
     full_s2_bat0.5)   echo "RUN_TAG=full_s2_bat0.5 BATTERY_AF=0.5 BZ_FROM=results/full_s2_bat0.5";;
     full_s2_beta*)    echo "RUN_TAG=$1 BETA=${1#full_s2_beta} BZ_FROM=results/full_s2";;

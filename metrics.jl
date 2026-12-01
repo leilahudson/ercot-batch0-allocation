@@ -50,7 +50,7 @@ end
 function summary_rows(label, sol, sc::Scenario, lds; amax=nothing, solve_s=NaN)
     rows = NamedTuple[]
     for (yi, y) in enumerate(sc.years)
-        zk = amax === nothing ? Int[] : [k for k in eachindex(lds) if !lds[k].pclr && 1e-3 < amax[k, yi] < lds[k].theta]
+        zk = amax === nothing ? Int[] : [k for k in eachindex(lds) if !lds[k].pclr && 1e-3 < amax[k, yi] < theta_y(lds[k], yi)]
         removed = isempty(zk) ? 0.0 : sum(amax[k, yi] for k in zk)     # MW the threshold took away
         w = sol.yrs[:served][yi] - sol.yrs[:gencost][yi] - sol.yrs[:upgcost][yi]
         push!(rows, (model=label, year=y,
@@ -79,7 +79,7 @@ function write_allocations(dir, label, sol, sc::Scenario, lds; amax=nothing, dua
     rows = NamedTuple[]
     for ld in lds, (yi, y) in enumerate(sc.years)
         k = ld.k
-        push!(rows, (k=k, bus=ld.bus, area=ld.area, pclr=ld.pclr, year=y, L=ld.L[yi], theta=ld.theta,
+        push!(rows, (k=k, bus=ld.bus, area=ld.area, pclr=ld.pclr, year=y, L=ld.L[yi], theta=theta_y(ld, yi),
                      a=sol.a[k, yi], f=sol.f[k, yi], q_avg=sol.qavg[k, yi],
                      amax=amax === nothing ? NaN : amax[k, yi], cap_dual=duals === nothing ? NaN : duals[k, yi]))
     end

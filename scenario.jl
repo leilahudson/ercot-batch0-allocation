@@ -24,6 +24,8 @@ struct LargeLoad
 end
 
 theta_k(Lmax) = Lmax > THRESH_MW ? THRESH_MW : THRESH_SHR * Lmax
+# threshold in study year yi: from the largest request (default), or from that year's request (THETA_YEARLY)
+theta_y(ld, yi) = THETA_YEARLY ? theta_k(ld.L[yi]) : ld.theta
 
 # ACTIVSg2000 areas are ERCOT's weather zones
 const AREA_ZONE = Dict(1 => "FWES", 2 => "NRTH", 3 => "WEST", 4 => "SOUT",

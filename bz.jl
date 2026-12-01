@@ -9,7 +9,6 @@
 function run_bz(net::Network, sc::Scenario, lds::Vector{LargeLoad}; draw::Int=1, tag="BZ")
     K, nY = length(lds), length(sc.years)
     w = BZ_TIE .* rand(MersenneTwister(SEED + 1000 + draw), K)
-    a_raw = zeros(K, nY)              # after the threshold, before the min-over-later-years step
     amax  = zeros(K, nY)              # SCOPF allocation, before the threshold
     for yi in 1:nY
         m = new_model()
@@ -26,13 +25,33 @@ function run_bz(net::Network, sc::Scenario, lds::Vector{LargeLoad}; draw::Int=1,
         st in (MOI.OPTIMAL, MOI.LOCALLY_SOLVED) || error("[$tag] SCOPF status $st")
         for k in 1:K
             amax[k, yi] = clamp(value(a[k]), 0.0, lds[k].L[yi])
-            keep = lds[k].pclr ? amax[k, yi] > 1e-3 : amax[k, yi] >= lds[k].theta - 1e-6
-            a_raw[k, yi] = keep ? amax[k, yi] : 0.0
         end
     end
-    a_bz = min_later_years(a_raw)
-    f_bz = [lds[k].pclr ? lds[k].L[yi] - a_bz[k, yi] : 0.0 for k in 1:K, yi in 1:nY]
+    a_bz, f_bz = bz_rule(amax, lds)
     return a_bz, f_bz, amax
+end
+
+# From the SCOPF allocation amax to BZ's firm and curtailable MW. With a threshold that is the same in every
+# year, zeroing first and then lowering each year to the smallest later one gives the same result as
+# ERCOT's order (lower first, then zero any year below the threshold and every year before it). With a
+# year-by-year threshold the order matters, so ERCOT's order (PGRR145 9.3.2(6)-(7)) is used.
+function bz_rule(amax, lds)
+    K, nY = size(amax)
+    if !THETA_YEARLY
+        a_raw = [(lds[k].pclr ? amax[k, yi] > 1e-3 : amax[k, yi] >= lds[k].theta - 1e-6) ? amax[k, yi] : 0.0
+                 for k in 1:K, yi in 1:nY]
+        a_bz = min_later_years(a_raw)
+    else
+        a_bz = min_later_years(amax)
+        for k in 1:K
+            for yi in 1:nY
+                ok = lds[k].pclr ? a_bz[k, yi] > 1e-3 : a_bz[k, yi] >= theta_y(lds[k], yi) - 1e-6
+                ok || (a_bz[k, 1:yi] .= 0.0)            # zero this year and every earlier year
+            end
+        end
+    end
+    f_bz = [lds[k].pclr ? lds[k].L[yi] - a_bz[k, yi] : 0.0 for k in 1:K, yi in 1:nY]
+    return a_bz, f_bz
 end
 
 # a shortfall in a later year lowers the earlier ones too, as ERCOT does in Batch Zero (keeps (10))

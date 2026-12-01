@@ -94,6 +94,9 @@ if DO_BZ
             src = joinpath(BZ_FROM, "alloc_BZ_draw$(d).csv")
             isfile(src) || (@printf("[BZ %d] no saved allocation %s, skipped\n", d, src); continue)
             a_bz, f_bz, amax_bz = read_bz_alloc(src, sc, lds)
+            if THETA_YEARLY                  # re-apply the rule with the year-by-year threshold
+                a_bz, f_bz = bz_rule(amax_bz, lds)
+            end
         else
             a_bz, f_bz, amax_bz = run_bz(net, sc, lds; draw=d, tag="BZ $d")
             # save the allocation before the evaluation, so a slow or failed evaluation does not lose the SCOPF work

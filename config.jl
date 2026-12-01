@@ -75,6 +75,7 @@ const P_PCLR      = _env("P_PCLR", 0.3)             # share of loads electing PC
 const SEED        = _env("SEED", 1)
 const THRESH_MW   = 100.0                           # \theta_k rule (ERCOT comments, May 2026)
 const THRESH_SHR  = 0.9
+const THETA_YEARLY = _env("THETA_YEARLY", false)    # true: threshold from each year's request, as in PGRR145 9.3.2(7)
 
 # Batch Zero rule (bz.jl)
 const BZ_DRAWS    = _env("BZ_DRAWS", 20)            # tie-breaking draws

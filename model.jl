@@ -245,7 +245,7 @@ function round_and_repair!(m, net::Network, sc::Scenario, Y, lp_bound, aLP, fLP;
     K, nY = length(lds), length(Y)
     aL = [aLP[k, yi] for k in 1:K, yi in Y]; fL = [fLP[k, yi] for k in 1:K, yi in Y]
     function rounded(frac)            # z = 1 where the LP gives at least frac * threshold (any MW for a PCLR)
-        zr = [lds[k].pclr ? Float64(aL[k, yi] + fL[k, yi] > 1e-3) : Float64(aL[k, yi] >= frac * lds[k].theta - 1e-6)
+        zr = [lds[k].pclr ? Float64(aL[k, yi] + fL[k, yi] > 1e-3) : Float64(aL[k, yi] >= frac * theta_y(lds[k], Y[yi]) - 1e-6)
               for k in 1:K, yi in 1:nY]
         for k in 1:K, yi in 2:nY; zr[k, yi] = max(zr[k, yi], zr[k, yi-1]); end       # (10)
         return zr
@@ -353,7 +353,7 @@ function build_opt(net::Network, sc::Scenario, lds::Vector{LargeLoad}; variant::
     for k in K, yi in Y
         ld = lds[k]
         ld.pclr || fix(f[k, yi], 0.0; force=true)                                        # (7) only PCLRs
-        ld.pclr || @constraint(m, a[k, yi] >= ld.theta * z[k, yi])                       # (8)
+        ld.pclr || @constraint(m, a[k, yi] >= theta_y(ld, yi) * z[k, yi])                       # (8)
         for t in T                                                                       # (9) served as the network
             sc.stress[t] ? fix(q[k, yi, t], 0.0; force=true) :                           #     allows outside stress
                            @constraint(m, q[k, yi, t] <= f[k, yi])                       #     hours, never in them
