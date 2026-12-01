@@ -1,6 +1,6 @@
 #!/bin/bash
 # Resubmit BZ evaluations (and missing BZ allocations) from redo_bz.sh whose jobs ended without a result,
-# e.g. TIMEOUT at the 12-hour limit. Jobs you cancelled yourself are left alone. Resubmitted jobs run on mit_preemptable with a 36-hour limit.
+# e.g. TIMEOUT at the 12-hour limit, or that completed with no solution (welfare NaN). Jobs you cancelled yourself are left alone. Resubmitted jobs run on mit_preemptable with a 36-hour limit.
 # Safe to run more than once: a draw is resubmitted only if its last job ended badly and it has no
 # newer submission in logs/rescue_ids.txt that is still pending, running or completed.
 #
@@ -14,6 +14,11 @@ touch logs/rescue_ids.txt
 
 state() { sacct -j "$1" -X -n -o State 2>/dev/null | head -1 | awk '{print $1}'; }
 bad()   { case "$1" in TIMEOUT|FAILED|NODE_FAIL|OUT_OF_MEMORY|BOOT_FAIL|DEADLINE) return 0;; *) return 1;; esac; }
+# a job that ended normally but whose evaluation found no solution (welfare NaN in its bz_draws file)
+nan_result() {  # folder draw
+  local f="results/$1/bz_draws_d$2-$2.csv"
+  [ -f "$f" ] && awk -F, 'NR==1{for(i=1;i<=NF;i++) if($i=="welfare_M") c=i; next} $c=="NaN"||$c==""{bad=1} END{exit !bad}' "$f"
+}
 envs()  {   # folder -> env assignments for run.sbatch
   case "$1" in
     full_s2)          echo "RUN_TAG=full_s2 BZ_FROM=results/full_s2";;
@@ -49,7 +54,8 @@ while read -r dir d kind j; do
   # an eval of a beta folder depends on the main folder's BZ job for the same draw
   src="$dir"; case "$dir" in full_s2_beta*) src=full_s2;; esac
   dep=""; [ -n "${NEWBZ[$src $d]:-}" ] && dep="--dependency=afterok:${NEWBZ[$src $d]}"
-  if bad "$st" || [ "$st" = PENDING -a -n "$dep" ]; then
+  if [ "$st" = COMPLETED ] && nan_result "$dir" "$d"; then st="COMPLETED_NaN"; fi
+  if bad "$st" || [ "$st" = COMPLETED_NaN ] || [ "$st" = PENDING -a -n "$dep" ]; then
     [ "$st" = PENDING ] && [ -z "${DRY:-}" ] && scancel "$j"
     nj=$(SB="$SB $dep" sub $(envs "$dir") MODELS=bzeval BZ_FIRST=$d BZ_DRAWS=1)
     out "$dir draw $d: eval job $nj (rescue; $j ended $st) $dep"
