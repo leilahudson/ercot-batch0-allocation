@@ -153,14 +153,14 @@ function solve_milp_lazy!(m, net::Network, sc::Scenario, Y; tag="")
     return st
 end
 
-# After a NUMERICAL_ERROR, re-solve with safer settings, cheapest first: barrier again with NumericFocus 3
+# After a NUMERICAL_ERROR or barrier's ITERATION_LIMIT, re-solve with safer settings, cheapest first: barrier again with NumericFocus 3
 # (crossover still off), then barrier with crossover, then dual simplex. Settings accumulate across steps.
 # Crossover on the full case takes hours, so it is not the first step.
 # Gurobi's SUBOPTIMAL (LOCALLY_SOLVED: barrier without crossover stopped just short of its tolerances) gets no
 # fallback: the caller accepts that solution with a warning and the N-1 rounds go on.
 const NUM_FALLBACKS = [["NumericFocus" => 3], ["Crossover" => -1], ["Method" => 1]]
 function numeric_fallback!(m, st, tag, r)
-    (st == MOI.NUMERICAL_ERROR && SOLVER == "gurobi") || return false
+    (st in (MOI.NUMERICAL_ERROR, MOI.ITERATION_LIMIT) && SOLVER == "gurobi") || return false   # barrier can hit its iteration limit too
     k = get(m.obj_dict, :num_fallback, 0) + 1
     k > length(NUM_FALLBACKS) && return false
     for (p, v) in NUM_FALLBACKS[k]; set_optimizer_attribute(m, p, v); end
