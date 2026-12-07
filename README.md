@@ -5,10 +5,13 @@
 How should constrained transmission headroom be divided among competing large loads in ERCOT's
 Batch Zero? This repo compares two allocations on the same network.
 
-- **BZ**, ERCOT's Batch Zero procedure as we model it. A security-constrained OPF allocates MW to all
-  studied loads at once, then allocations below the 100 MW threshold are set to zero with no
-  reallocation. A PCLR keeps the rest of its request as curtailable MW. ERCOT does not publish the
-  SCOPF objective, so ties are broken with small random weights over `BZ_DRAWS` draws.
+- **BZ**, ERCOT's Batch Zero procedure as we model it. For each study year a security-constrained OPF
+  (an LP) allocates firm MW to all studied loads at once. Then, in PGRR145's order, each year is lowered
+  to the smallest allocation in any later year, and a load below its threshold in some year (100 MW, or
+  90% of that year's request if the request is 100 MW or less) is set to zero in that year and every
+  earlier year, with no reallocation. A PCLR is exempt and gets the rest of its request as curtailable
+  MW. ERCOT does not publish the SCOPF objective or tie rule, so ties are broken with small random
+  weights, one set per BZ draw.
 - **OPT**, an optimization model that chooses firm MW, curtailable MW (PCLRs only) and line upgrades
   for all loads at once, N-1 secure, with the threshold inside the optimization. Three versions,
   (i) firm only, (ii) adds curtailable MW, (iii) adds upgrades.
@@ -22,7 +25,11 @@ Batch Zero? This repo compares two allocations on the same network.
 - `model.jl` – OPT model and N-1 constraint generation
 - `bz.jl` – BZ rule
 - `metrics.jl` – welfare and output tables
-- `run_toy.jl` – the 3-bus example in the proposal
+- `run_texas.jl` – the Texas study; `MODELS` picks what it solves (see Running the study)
+- `run_toy.jl` – the 3-bus example (proposal, and Appendix A of the final report)
+- `prep/prepare_texas2k.py` – builds `data/texas2k` from the TA's files
+- `post/` – tables and figures from saved results, no solver needed (see Reproducing the final report)
+- `*.sh`, `run.sbatch` – SLURM submission scripts for MIT ORCD
 
 ## Run
 
@@ -82,10 +89,49 @@ method without crossover (`GRB_METHOD=2 GRB_NUMFOCUS=2 GRB_BARHOM=1 GRB_CROSSOVE
 `NUMERICAL_ERROR` on these LPs. `run.sbatch` runs `run_texas.jl`; `MODELS` picks what it solves:
 
 - `base`: no large load and no upgrades, the welfare baseline $W^0$; `base3`: no large load, upgrades allowed
-- `bz`: BZ draws `BZ_FIRST` to `BZ_FIRST + BZ_DRAWS - 1` (the 20 draws run as 10 parallel jobs)
+- `bz`: BZ draws `BZ_FIRST` to `BZ_FIRST + BZ_DRAWS - 1` (SCOPF allocation and evaluation)
+- `bzeval`: re-applies the BZ rule to saved SCOPF allocations from `BZ_FROM` and evaluates them
 - `opt1`, `opt2`, `opt3`: OPT (i), (ii), (iii); `WARM_FROM` warm-starts from an earlier allocation
 
-`submit_runs.sh baseline|battery|upgcost` submits the baseline and the sensitivity runs.
-`python3 post/summarize.py results/full_s2 [more run folders]` merges the jobs' files into `main_table.csv/.tex`
-(with $\Delta W = W - W^0$), `bz_draws_all.csv` and `bz_draws.pdf` in each folder, and `results/sensitivity.csv/.tex`.
+`THETA_YEARLY=true` sets the threshold from each year's request, as PGRR145 9.3.2(7) states. All results in
+the final report use it. The folders without `_ty` used the earlier rule (threshold from each load's
+largest request) and are kept for the robustness check in Section 6 of the report.
+
+Scripts, in the order they were used:
+
+- `submit_runs.sh baseline|battery|upgcost`: the earlier-rule runs (`results/full_s2`, `full_s2_bat*`,
+  `full_s2_beta*`, `full_s2_C*`), including the 20 BZ SCOPF allocations that later runs re-use
+- `submit_ty.sh`: the main study with `THETA_YEARLY=true` into `results/full_s2_ty` (OPT (i)-(iii) and
+  20 BZ evaluations of the saved SCOPF allocations; the SCOPF does not depend on the threshold)
+- `submit_sens_ty.sh battery|beta|upgcost|all`: the sensitivity runs with `THETA_YEARLY=true` into
+  `results/full_s2_ty_*`
+- `rescue_evals.sh`: resubmits BZ evaluations that timed out or ended without a solution
+
+## Reproducing the final report
+
+Every table and figure of the report is rebuilt from the saved results in `results/` by
+
+```
+bash post/make_tables.sh
+```
+
+which needs Python 3 with pandas and matplotlib, and no solver. It writes:
+
+| Report | File |
+|---|---|
+| Table 1, main results | `results/full_s2_ty/main_table.csv` and `.tex` |
+| Figure 1, BZ draws against OPT | `results/full_s2_ty/bz_draws_main.pdf` (one panel), `bz_draws.pdf` (with zoom); data in `bz_draws_all.csv` |
+| Share of the gap by year | `results/full_s2_ty/year_split.csv` |
+| Loads zeroed, BZ firm and curtailable GW by year | `results/full_s2_ty/bz_by_year.csv` |
+| Where the MW go (by zone, zeroed loads, PCLR service) | `results/full_s2_ty/where_by_zone.csv` and the other files `post/where_mw.py` writes |
+| Table 3, sensitivity | `results/sensitivity_ty.csv`, from the eight `results/full_s2_ty*` folders |
+| Appendix A, three-bus example | `results/toy/` from `julia --project=. run_toy.jl` |
+
+$\Delta W = W - W^0$, where $W^0$ (model `BASE`) is welfare with no large load and no upgrades. $W^0$ does
+not depend on the threshold, so the `_ty` folders take it from the matching earlier-rule folder
+(`--base-from` in `make_tables.sh`).
+
+To rerun the optimization itself, use the scripts above on a cluster with Gurobi. On ORCD an OPT job takes
+3 to 6 hours with 16 cores and up to 110 GB, a BZ allocation 30 to 60 minutes, and a BZ evaluation from 30
+minutes to about 21 hours.
 

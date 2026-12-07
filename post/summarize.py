@@ -19,7 +19,7 @@ OPT (iii) is also compared with BASE_iii (no large load, upgrades allowed), when
 dW_iii_vs_base3 removes the part of the upgrade gain that comes from cheaper dispatch of background demand.
 Needs pandas (on ORCD: module load miniforge).
 """
-import glob, os, re, sys
+import glob, math, os, re, sys
 import pandas as pd
 
 ORDER = ["BASE", "BASE_iii", "BZ_min", "BZ_max", "OPT_i", "OPT_ii", "OPT_iii"]
@@ -172,31 +172,72 @@ def summarize(d, base_from=None):
 
 
 def plot_draws(d, g, s):
+    """Draws in the order they were run. Left, every model on one scale with direct labels.
+    Right, the BZ draws alone on a zoomed axis so the spread over tie-breaks is visible."""
     try:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
-        import matplotlib.ticker
+        import matplotlib.ticker as mt
     except ImportError:
         print("matplotlib not found, skipping bz_draws.pdf")
         return
     y = "dW_M" if g.dW_M.notna().all() else "welfare_M"
-    gs = g.sort_values(y).reset_index(drop=True)
-    fig, ax = plt.subplots(figsize=(6.0, 3.0))
-    ax.plot(range(1, len(gs) + 1), gs[y] / 1e3, "o", color="#4d4d4d", ms=4, label="BZ, one tie-breaking draw")
-    styles = {"OPT_i": ("#2a78d6", ":"), "OPT_ii": ("#2a78d6", "-"), "OPT_iii": ("#e07b39", "--")}
-    for m, (c, ls) in styles.items():
+    gs = g.sort_index()                       # in the order the draws were run, not sorted by welfare
+    bz = gs[y].to_numpy() / 1e3
+    xs = gs.index.to_numpy()
+    n = int(xs.max())
+    opt = {}
+    for m in ("OPT_i", "OPT_ii", "OPT_iii"):
         x = s[s.model == m]
         if len(x) and x[y].notna().all():
-            ax.axhline(x[y].sum() / 1e3, color=c, ls=ls, lw=1.2, label=LABEL[m])
-    ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
-    ax.set_xlabel("BZ draws, sorted by welfare")
-    ax.set_ylabel(("$\\Delta W$" if y == "dW_M" else "welfare") + ", sum of study years [\\$B]")
-    ax.legend(fontsize=7, frameon=False, loc="best")
-    ax.spines[["top", "right"]].set_visible(False)
+            opt[m] = x[y].sum() / 1e3
+    grey, blue, orange = "#4d4d4d", "#2a78d6", "#e07b39"
+    styles = {"OPT_i": (blue, ":"), "OPT_ii": (blue, "-"), "OPT_iii": (orange, "--")}
+    def main_panel(ax):
+        for m, v in opt.items():
+            c, ls = styles[m]
+            ax.axhline(v, color=c, ls=ls, lw=1.3)
+            ax.text(n + 1.0, v, f"{LABEL[m]}  {v:.1f}", color=c, va="center", ha="left", fontsize=8)
+        ax.plot(xs, bz, "o", color=grey, ms=3.5)
+        ax.text(n + 1.0, bz.mean(), f"BZ draws  {bz.min():.1f}\u2013{bz.max():.1f}", color=grey,
+                va="center", ha="left", fontsize=8)
+        ax.set_xlim(0.3, n + 0.5)
+        ax.yaxis.set_major_locator(mt.MultipleLocator(5))
+        ax.yaxis.set_minor_locator(mt.MultipleLocator(1))
+        ax.xaxis.set_major_locator(mt.MultipleLocator(5))
+        ax.set_xlabel("BZ draw")
+        ax.set_ylabel(("$\\Delta W$" if y == "dW_M" else "welfare") + ", sum of study years [\\$B]")
+        ax.set_title("All models", fontsize=9, loc="left")
+    fig, (ax, az) = plt.subplots(1, 2, figsize=(7.2, 3.0), gridspec_kw={"width_ratios": [1.5, 1]})
+    main_panel(ax)
+    az.plot(xs, bz, "o", color=grey, ms=3.5)
+    az.axhline(bz.mean(), color=grey, lw=0.6, ls=(0, (2, 2)))
+    az.text(n, bz.mean(), f"mean {bz.mean():.2f}", color=grey, va="bottom", ha="right", fontsize=7)
+    az.yaxis.set_major_locator(mt.MultipleLocator(0.2))
+    az.yaxis.set_major_formatter(mt.FormatStrFormatter("%.1f"))
+    az.xaxis.set_major_locator(mt.MultipleLocator(5))
+    az.set_xlim(0.3, n + 0.7)
+    az.set_xlabel("BZ draw")
+    az.set_title(f"BZ draws only, zoomed (spread {bz.max() - bz.min():.2f})", fontsize=9, loc="left")
+    for a in (ax, az):
+        for side in ("top", "right"):
+            a.spines[side].set_visible(False)
+        a.tick_params(labelsize=8)
+    fig.tight_layout(w_pad=2.5)
+    fig.subplots_adjust(left=0.08)
+    for ext in ("pdf", "png"):
+        fig.savefig(os.path.join(d, f"bz_draws.{ext}"), dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    fig, ax = plt.subplots(figsize=(7.5, 3.0))
+    main_panel(ax)
+    ax.set_title("", loc="left")
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.tick_params(labelsize=8)
     fig.tight_layout()
     for ext in ("pdf", "png"):
-        fig.savefig(os.path.join(d, f"bz_draws.{ext}"), dpi=200)
+        fig.savefig(os.path.join(d, f"bz_draws_main.{ext}"), dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
