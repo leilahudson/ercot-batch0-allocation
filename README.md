@@ -124,7 +124,7 @@ which needs Python 3 with pandas and matplotlib, and no solver. It writes:
 | Share of the gap by year | `results/full_s2_ty/year_split.csv` |
 | Loads zeroed, BZ firm and curtailable GW by year | `results/full_s2_ty/bz_by_year.csv` |
 | Where the MW go (by zone, zeroed loads, PCLR service) | `results/full_s2_ty/where_by_zone.csv` and the other files `post/where_mw.py` writes |
-| Table 3, sensitivity | `results/sensitivity_ty.csv`, from the eight `results/full_s2_ty*` folders |
+| Table 2, sensitivity | `results/sensitivity_ty.csv`, from the eight `results/full_s2_ty*` folders |
 | Appendix A, three-bus example | `results/toy/` from `julia --project=. run_toy.jl` |
 
 $\Delta W = W - W^0$, where $W^0$ (model `BASE`) is welfare with no large load and no upgrades. $W^0$ does
