@@ -1,0 +1,2 @@
+model,status,lp_bound,start_obj,obj,mip_bound,mip_gap_pct,gap_to_lp_pct
+OPT_iii,TIME_LIMIT,1.9252392357462265e10,1.913868908045967e10,1.9138689080464565e10,NaN,NaN,0.5905929761172155
