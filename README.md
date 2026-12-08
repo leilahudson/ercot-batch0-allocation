@@ -2,7 +2,7 @@
 
 15.S09 project, MIT, Fall 2026.
 
-This repo has the code, data and results. It compares ERCOT's Batch Zero rule (BZ)
+Repository has the code, data and results. It compares ERCOT's Batch Zero rule (BZ)
 with an optimization model (OPT) for dividing transmission capacity among large loads on the same network.
 
 - **BZ**, ERCOT's Batch Zero procedure as modeled here. For each study year a security-constrained OPF
