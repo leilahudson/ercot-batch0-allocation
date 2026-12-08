@@ -50,7 +50,7 @@ def main():
     yl = max(a.year.max() for a in opt.values()) if opt else bz.year.max()
     print(f"{d}: OPT variants {sorted(opt)}, {len(draws)} evaluated BZ draws, last year {yl}")
 
-    # ---- by zone, last study year
+    # by zone, last study year
     rows = []
     req = next(iter(opt.values())) if opt else bz[bz.draw == draws[0]]
     req = req[req.year == yl].groupby("zone").agg(requested_GW=("L", "sum"), n_loads=("k", "count"),
@@ -74,7 +74,7 @@ def main():
     print(f"\nFirm GW by zone in {yl} (BZ averaged over draws):")
     print(piv.to_string())
 
-    # ---- loads BZ's threshold sets to zero
+    # loads BZ's threshold sets to zero
     if bz is not None:
         zr = bz[(~bz.pclr) & (bz.amax > EPS) & (bz.amax < bz.theta)]
         per = zr.groupby(["draw", "year"]).agg(n=("k", "count"), MW=("amax", "sum")).groupby("year").agg(
@@ -93,7 +93,7 @@ def main():
             c = f"OPT_{m}_firm_MW_{yl}"
             print(f"  of these, OPT ({m}) admits {(ks[c] > EPS).sum()} in {yl}, with {ks[c].sum() / 1e3:.2f} GW firm")
 
-    # ---- PCLRs: how much of the curtailable allocation the network serves
+    # PCLRs: how much of the curtailable allocation the network serves
     prow = []
     for m, a in list(opt.items()) + ([("BZ", bz)] if bz is not None else []):
         p = a[(a.year == yl) & a.pclr]
