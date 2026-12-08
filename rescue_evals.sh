@@ -1,5 +1,5 @@
 #!/bin/bash
-# Resubmit BZ evaluations (and missing BZ allocations) from redo_bz.sh whose jobs ended without a result,
+# Resubmit BZ evaluations (and missing BZ allocations) whose jobs ended without a result,
 # e.g. TIMEOUT at the 12-hour limit, or that completed with no solution (welfare NaN). Jobs you cancelled yourself are left alone. Resubmitted jobs run on mit_preemptable with a 36-hour limit.
 # Safe to run more than once: a draw is resubmitted only if its last job ended badly and it has no
 # newer submission in logs/rescue_ids.txt that is still pending, running or completed.

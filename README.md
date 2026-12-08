@@ -2,10 +2,10 @@
 
 15.S09 project, MIT, Fall 2026.
 
-How should constrained transmission headroom be divided among competing large loads in ERCOT's
-Batch Zero? This repo compares two allocations on the same network.
+This repo has the code, data and results. It compares ERCOT's Batch Zero rule (BZ)
+with an optimization model (OPT) for dividing transmission capacity among large loads on the same network.
 
-- **BZ**, ERCOT's Batch Zero procedure as we model it. For each study year a security-constrained OPF
+- **BZ**, ERCOT's Batch Zero procedure as modeled here. For each study year a security-constrained OPF
   (an LP) allocates firm MW to all studied loads at once. Then, in PGRR145's order, each year is lowered
   to the smallest allocation in any later year, and a load below its threshold in some year (100 MW, or
   90% of that year's request if the request is 100 MW or less) is set to zero in that year and every
@@ -33,7 +33,7 @@ Batch Zero? This repo compares two allocations on the same network.
 
 ## Run
 
-Julia 1.12. HiGHS is enough for the toy.
+Requires Julia 1.12. The toy example runs with HiGHS.
 
 ```
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
@@ -55,7 +55,7 @@ holds everything the model reads, built from the TA's files by
 python3 prep/prepare_texas2k.py --src /path/to/ta_data
 ```
 
-which takes about 4 minutes and needs numpy, pandas and scipy. It writes
+which needs numpy, pandas and scipy. It writes
 
 - `Texas2k_series25_2025.m`, the case
 - `profiles.csv`, the 72 representative hours (summer peak day 2025-08-18, winter peak day 2025-02-20,
