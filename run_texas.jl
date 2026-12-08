@@ -44,8 +44,8 @@ function read_alloc_start(file, sc::Scenario, lds)
     return (a=a, f=f, z=Float64.(a .+ f .> 1e-3))
 end
 
-# ---- baselines: welfare with no large load admitted. W^0 (BASE) has no upgrades; BASE_iii lets OPT (iii)
-# build upgrades with every z = 0, so it measures what upgrades are worth to background demand alone ----
+# baselines: welfare with no large load admitted. W^0 (BASE) has no upgrades; BASE_iii lets OPT (iii)
+# build upgrades with every z = 0, so it measures what upgrades are worth to background demand alone
 if "base" in MODELS
     t0 = time()
     K, nY = length(lds), length(sc.years)
@@ -84,8 +84,8 @@ function read_bz_alloc(file, sc::Scenario, lds)
     return a, f, amax
 end
 
-# ---- BZ over tie-breaking draws: one row per draw in bz_draws.csv; the draws with the lowest and
-# highest welfare summed over study years go into summary.csv as BZ_min and BZ_max ----
+# BZ over tie-breaking draws: one row per draw in bz_draws.csv; the draws with the lowest and
+# highest welfare summed over study years go into summary.csv as BZ_min and BZ_max
 if DO_BZ
     bz = NamedTuple[]; bz_sol = Dict{Int,Any}()
     for d in DRAWS
@@ -133,7 +133,7 @@ if DO_BZ
     bz_sol = nothing; GC.gc()
 end
 
-# ---- OPT, nested variants ----
+# OPT, nested variants
 prev, prev_var = nothing, :none
 brows = NamedTuple[]
 if haskey(ENV, "WARM_FROM")
