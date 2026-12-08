@@ -26,7 +26,7 @@ Batch Zero? This repo compares two allocations on the same network.
 - `bz.jl` – BZ rule
 - `metrics.jl` – welfare and output tables
 - `run_texas.jl` – the Texas study; `MODELS` picks what it solves (see Running the study)
-- `run_toy.jl` – the 3-bus example (proposal, and Appendix A of the final report)
+- `run_toy.jl` – the 3-bus toy example from the proposal (not part of the final report)
 - `prep/prepare_texas2k.py` – builds `data/texas2k` from the TA's files
 - `post/` – tables and figures from saved results, no solver needed (see Reproducing the final report)
 - `*.sh`, `run.sbatch` – SLURM submission scripts for MIT ORCD
@@ -125,7 +125,8 @@ which needs Python 3 with pandas and matplotlib, and no solver. It writes:
 | Loads zeroed, BZ firm and curtailable GW by year | `results/full_s2_ty/bz_by_year.csv` |
 | Where the MW go (by zone, zeroed loads, PCLR service) | `results/full_s2_ty/where_by_zone.csv` and the other files `post/where_mw.py` writes |
 | Table 2, sensitivity | `results/sensitivity_ty.csv`, from the eight `results/full_s2_ty*` folders |
-| Appendix A, three-bus example | `results/toy/` from `julia --project=. run_toy.jl` |
+
+The three-bus toy example from the proposal is not in the final report. `julia --project=. run_toy.jl` still reproduces it in `results/toy/` (see Run above).
 
 $\Delta W = W - W^0$, where $W^0$ (model `BASE`) is welfare with no large load and no upgrades. $W^0$ does
 not depend on the threshold, so the `_ty` folders take it from the matching earlier-rule folder
