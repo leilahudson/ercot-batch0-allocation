@@ -16,13 +16,11 @@ ZONE = {1: "Far West", 2: "North", 3: "West", 4: "South", 5: "North Central", 6:
         7: "Coast", 8: "East"}
 EPS = 1e-3
 
-
 def load(f, label):
     a = pd.read_csv(f)
     a["model"] = label
     a["zone"] = a.area.map(ZONE)
     return a
-
 
 def bz_draws(d):
     """Draws with an evaluation (newest bz_draws file wins), so their alloc file holds served curtailable MW."""
@@ -38,7 +36,6 @@ def bz_draws(d):
     b = pd.concat(parts).drop_duplicates(["draw", "year"], keep="last")
     b = b[b.welfare_M.notna()]
     return sorted(b.draw.unique())
-
 
 def main():
     d = sys.argv[1] if len(sys.argv) > 1 else "results/full_s2"
