@@ -105,7 +105,6 @@ Scripts, in the order they were used:
   20 BZ evaluations of the saved SCOPF allocations; the SCOPF does not depend on the threshold)
 - `submit_sens_ty.sh battery|beta|upgcost|all`: the sensitivity runs with `THETA_YEARLY=true` into
   `results/full_s2_ty_*`
-- `rescue_evals.sh`: resubmits BZ evaluations that timed out or ended without a solution
 
 ## Reproducing the final report
 
